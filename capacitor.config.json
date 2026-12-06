@@ -1,0 +1,19 @@
+{
+  "appId": "com.reyman2902.blobs",
+  "appName": "Blobs",
+  "webDir": "www",
+  "backgroundColor": "#0c0c0d",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0c0c0d"
+  },
+  "android": {
+    "backgroundColor": "#0c0c0d"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "insetsHandling": "disable"
+    }
+  }
+}

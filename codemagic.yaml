@@ -1,0 +1,71 @@
+# Codemagic: сборка Blobs.
+# ios-unsigned  -> неподписанный Blobs.ipa (подписывается позже через Sideloadly)
+# android-debug -> Blobs-debug.apk
+workflows:
+  ios-unsigned:
+    name: iOS unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      node: 24
+      vars:
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+    scripts:
+      - name: Install npm dependencies
+        script: npm ci
+      - name: Capacitor sync (iOS)
+        script: npx cap sync ios
+      - name: Archive without code signing
+        script: |
+          set -euo pipefail
+          mkdir -p build
+          xcodebuild archive \
+            -project "$CM_BUILD_DIR/$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$CM_BUILD_DIR/build/App.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM=""
+      - name: Package Blobs.ipa
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/build"
+          rm -rf Payload Blobs.ipa
+          mkdir Payload
+          cp -R App.xcarchive/Products/Applications/App.app Payload/App.app
+          zip -qry Blobs.ipa Payload
+          ls -lh Blobs.ipa
+    artifacts:
+      - build/Blobs.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+  android-debug:
+    name: Android debug APK
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      java: 21
+      node: 24
+    scripts:
+      - name: Install npm dependencies
+        script: npm ci
+      - name: Capacitor sync (Android)
+        script: npx cap sync android
+      - name: Make sure Android SDK 37 is installed
+        script: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms/android-37.0" "build-tools;37.0.0" || echo "sdkmanager failed, Gradle will try to continue"
+      - name: Build debug APK
+        script: |
+          set -euo pipefail
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+    artifacts:
+      - android/app/build/outputs/apk/debug/*.apk

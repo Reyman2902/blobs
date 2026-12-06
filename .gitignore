@@ -1,0 +1,20 @@
+node_modules/
+.DS_Store
+*.log
+# iOS
+ios/App/Pods/
+ios/App/build/
+ios/App/output/
+ios/DerivedData/
+ios/App/.swiftpm/
+.build/
+xcuserdata/
+*.ipa
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.apk
+*.aab
