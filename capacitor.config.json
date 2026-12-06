@@ -14,6 +14,10 @@
     "SystemBars": {
       "style": "DARK",
       "insetsHandling": "disable"
+    },
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true
     }
   }
 }
