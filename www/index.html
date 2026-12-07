@@ -809,14 +809,25 @@ button.uav{border:0;padding:0}
 .hcb svg{width:20px;height:20px}
 .hb #menuB{width:44px;height:44px;font-size:calc(17px*var(--fs));background:var(--k-18181a);box-shadow:inset 0 0 0 1px var(--k-2a2a2e);color:var(--k-ffffff)}
 .hb #plusB{margin-left:auto}
-.hsrch{position:absolute;left:64px;right:12px;top:8px;height:44px;border-radius:22px;background:var(--k-18181a);box-shadow:inset 0 0 0 1px var(--k-2a2a2e);display:flex;align-items:center;z-index:3;visibility:hidden;clip-path:inset(0 calc(100% - 44px) 0 0 round 22px);transition:clip-path 220ms cubic-bezier(.2,.8,.2,1),visibility 0s linear 220ms}
-.hsrch.on{visibility:visible;clip-path:inset(0 0 0 0 round 22px);transition:clip-path 220ms cubic-bezier(.2,.8,.2,1),visibility 0s}
-.hsrch .mg{width:44px;height:44px;display:grid;place-items:center;color:var(--k-ffffff);flex:none}
+.hsrch{position:absolute;left:64px;right:12px;top:8px;height:44px;display:flex;align-items:center;z-index:3;visibility:hidden;--dx:0px;transition:visibility 0s linear 240ms}
+.hsrch.on{visibility:visible;transition:visibility 0s}
+/* 3-slice pill: left cap + stretchy middle + right cap. Only transforms animate (compositor, no layout/paint per frame, no radius distortion) */
+.hsb{position:absolute;inset:0;pointer-events:none}
+.hsb i{position:absolute;top:0;height:44px;box-sizing:border-box;background:var(--k-18181a);border:1px solid var(--k-2a2a2e);transition:transform 240ms cubic-bezier(.2,.8,.2,1)}
+.hsb .l{left:0;width:23px;border-right:0;border-radius:22px 0 0 22px}
+.hsb .m{left:22px;right:22px;border-left:0;border-right:0;transform:scaleX(0);transform-origin:0 50%}
+.hsb .r{left:21px;width:23px;border-left:0;border-radius:0 22px 22px 0}
+.hsrch.on .hsb .m{transform:none}
+.hsrch.on .hsb .r{transform:translateX(var(--dx))}
+.hsrch.run .hsb i{will-change:transform}
+.lowfx .hsb i{transition-duration:160ms}
+.hsrch .mg{position:relative;width:44px;height:44px;display:grid;place-items:center;color:var(--k-ffffff);flex:none}
 .hsrch .mg svg{width:20px;height:20px}
-.hsrch input{flex:1;min-width:0;height:44px;border:0;outline:0;background:none;color:var(--tx);font:inherit;font-size:calc(16px*var(--fs));padding:0;caret-color:var(--k-ffffff)}
+.hsrch input{position:relative;opacity:0;transition:opacity 90ms ease-out;flex:1;min-width:0;height:44px;border:0;outline:0;background:none;color:var(--tx);font:inherit;font-size:calc(16px*var(--fs));padding:0;caret-color:var(--k-ffffff)}
 .hsrch input::placeholder{color:var(--k-8a8a90)}
-.hsrch .sx2{width:44px;height:44px;border:0;background:none;color:var(--k-c8c8cc);display:grid;place-items:center;flex:none;padding:0;opacity:0;transition:opacity 140ms ease-out}
+.hsrch .sx2{position:relative;width:44px;height:44px;border:0;background:none;color:var(--k-c8c8cc);display:grid;place-items:center;flex:none;padding:0;opacity:0;transition:opacity 140ms ease-out}
 .hsrch.on .sx2{opacity:1;transition-delay:80ms}
+.hsrch.on input{opacity:1;transition:opacity 140ms ease-out 70ms}
 .hsrch .sx2 svg{width:18px;height:18px}
 /* ---- r3: chips pager ---- */
 .pager{flex:1;position:relative;overflow:hidden;touch-action:pan-y;min-height:0}
@@ -2431,7 +2442,7 @@ function foldInd(box){
     fl.style.transform=`translate3d(${L}px,0,0)`;fr.style.transform=`translate3d(${L+Wd-30}px,0,0)`;fm.style.transform=`translate3d(${L+15}px,0,0) scaleX(${(Wd-30)/100})`;fi.style.visibility=''};
   return {cache,set:p=>{s.p=p;draw()},redraw:()=>{s.k='';draw()}}}
 SCREENS.chats=()=>{const v=mkView('chats',`<div class="nav main"><div class="bar hb"><button class="uav sm" data-act="menu" id="menuB" aria-label="Меню">${esc(ME.login[0].toUpperCase())}</button><button class="hcb" id="csB" aria-label="Поиск">${ic('search')}</button><div class="ttl">Чаты</div><button class="hcb" id="plusB" aria-label="Создать">${ic('plus')}</button>
-  <div class="hsrch" id="hs" role="search"><span class="mg">${ic('search')}</span><input id="cs" placeholder="Поиск" aria-label="Поиск по чатам" autocomplete="off" enterkeyhint="search"><button class="sx2" id="csX" type="button" aria-label="Закрыть поиск">${ic('x')}</button></div></div></div>
+  <div class="hsrch" id="hs" role="search"><div class="hsb" aria-hidden="true"><i class="l"></i><i class="m"></i><i class="r"></i></div><span class="mg">${ic('search')}</span><input id="cs" placeholder="Поиск" aria-label="Поиск по чатам" autocomplete="off" enterkeyhint="search"><button class="sx2" id="csX" type="button" aria-label="Закрыть поиск">${ic('x')}</button></div></div></div>
   <div class="folders" id="cf">${[['all','Все'],['dm','Личные'],['group','Группы']].map(([k,l],i)=>`<button class="${i?'':'on'}" data-f="${k}">${l}</button>`).join('')}</div>
   <div class="pager" id="pgr"><div class="ptrack" id="ptk"><div class="body clist pg" data-f="all"><div id="cl"></div></div><div class="body clist pg" data-f="dm"><div id="cl_dm"></div></div><div class="body clist pg" data-f="group"><div id="cl_group"></div></div></div></div>
   <button class="fab" id="fab" data-act="disp" aria-label="Быстрый вопрос">${ic('spark')}</button>`);
@@ -2448,8 +2459,15 @@ SCREENS.chats=()=>{const v=mkView('chats',`<div class="nav main"><div class="bar
   FL.forEach(f=>bindChatRows($(f==='all'?'#cl':'#cl_'+f,v),v));
   /* ---- search: expands from the search circle to the right, over the title and + ---- */
   const hs=$('#hs',v),cs=$('#cs',v),hb=$('.hb',v);
-  const sOpen=()=>{hs.classList.add('on');hb.classList.add('srch');cs.focus({preventScroll:true})};
-  const sClose=()=>{const had=!!cs.value;cs.value='';q='';hs.classList.remove('on');hb.classList.remove('srch');cs.blur();if(had)v._render()};
+  const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  let ft=0,rt=0;
+  const run=()=>{hs.classList.add('run');clearTimeout(rt);rt=setTimeout(()=>hs.classList.remove('run'),380)};
+  /* --dx = how far the right cap travels; kept in sync by ResizeObserver, so open/close never measures layout mid-animation */
+  if(window.ResizeObserver)new ResizeObserver(()=>hs.style.setProperty('--dx',Math.max(0,hs.offsetWidth-44)+'px')).observe(hs);else hs.style.setProperty('--dx',Math.max(0,hs.offsetWidth-44)+'px');
+  /* iOS needs focus inside the tap to raise the keyboard (overlay mode, no resize); on Android the keyboard resizes the WebView, so focus after the pill has settled */
+  const sOpen=()=>{if(hs.classList.contains('on'))return;clearTimeout(ft);run();hs.classList.add('on');hb.classList.add('srch');
+    if(isIOS||reduce)cs.focus({preventScroll:true});else ft=setTimeout(()=>{if(hs.classList.contains('on'))cs.focus({preventScroll:true})},200)};
+  const sClose=()=>{clearTimeout(ft);run();const had=!!cs.value;cs.value='';q='';hs.classList.remove('on');hb.classList.remove('srch');cs.blur();if(had)v._render()};
   $('#csB',v).onclick=sOpen;$('#csX',v).onclick=sClose;v._searchClose=sClose;
   cs.addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();v._render()});
   /* ---- chips + pager that follows the finger ---- */
