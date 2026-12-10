@@ -117,6 +117,8 @@ window.BlobsApi = {
   account() { return this.json('/v1/account'); },
   devices() { return this.json('/v1/devices'); },
   saveRoom(room) { return this.json('/v1/rooms', { method: 'PUT', body: JSON.stringify(room) }); },
+  saveBot(bot) { return this.json('/v1/bots', { method: 'PUT', body: JSON.stringify(bot) }); },
+  draftCharacter(body) { return this.json('/v1/character/draft', { method: 'POST', body: JSON.stringify(body) }); },
   saveTask(task) { return this.json('/v1/tasks', { method: 'PUT', body: JSON.stringify(task) }); },
   deleteTask(id) { return this.json('/v1/tasks/' + encodeURIComponent(id), { method: 'DELETE' }); },
   deleteMessage(id) { return this.json('/v1/messages/' + id, { method: 'DELETE' }); },
