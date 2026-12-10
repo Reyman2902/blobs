@@ -253,7 +253,13 @@ button.uav{border:0;padding:0}
 .bub .q{border-left:2.5px solid var(--k-8a8a90);padding:3px 9px;margin:2px 0 6px;font-size:calc(13px*var(--fs));border-radius:5px;background:var(--k-ffffff08);color:var(--k-b8b8bd);display:block;max-width:250px}
 .bub .q b{display:block;font-size:calc(12.5px*var(--fs));color:var(--k-e4e4e7)}
 .bub .q span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bub .shot{display:block;width:min(240px,70vw);max-height:240px;min-height:72px;border-radius:12px;margin:2px 0 4px;object-fit:cover;background:var(--k-1f1f23)}
 .bub .file{display:flex;align-items:center;gap:10px;margin:4px 0 2px;padding:8px 10px;border-radius:12px;background:var(--k-ffffff08);min-width:200px}
+.pend{display:flex;flex-wrap:wrap;gap:6px;margin:0 6px 6px}
+.pend[hidden]{display:none}
+.pend button{display:flex;align-items:center;gap:6px;max-width:100%;height:32px;padding:0 8px 0 10px;border:0;border-radius:16px;background:var(--k-1a1a1d);color:var(--tx);box-shadow:inset 0 0 0 1px var(--k-2a2a2e);font:inherit;font-size:calc(13px*var(--fs))}
+.pend button b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+.pend button i{color:var(--mu);font-style:normal}
 .ftile{width:36px;height:42px;border-radius:8px;background:var(--k-232327);box-shadow:inset 0 0 0 1px var(--k-313136);display:grid;place-items:center;font-size:calc(9.5px*var(--fs));font-weight:700;color:var(--k-c8c8cc);letter-spacing:.03em;flex:none}
 .bub .file b{display:block;font-size:calc(13.5px*var(--fs))}
 .bub .file span{font-size:calc(12px*var(--fs));color:var(--mu)}
@@ -1359,7 +1365,7 @@ function applyReplica(snapshot,devices,account){
     if(kind==='bot_dm'||kind==='bot_archive'||kind==='favorites'||kind==='temporary')return null;
     const ids=(members[r.id]||[]).filter(id=>B(id));
     const group=kind==='group';
-    return {id:r.id,type:group?'group':'dm',name:r.title||'Чат',blob:group?undefined:ids[0],members:ids,msgs:(msgs[r.id]||[]).filter(m=>m.authorType!=='tool').map(m=>({id:String(m.id),from:m.authorType==='user'?'me':m.authorId,text:m.content||'',t:clock(m.createdAt)}))};
+    return {id:r.id,type:group?'group':'dm',name:r.title||'Чат',blob:group?undefined:ids[0],members:ids,msgs:(msgs[r.id]||[]).filter(m=>m.authorType!=='tool').map(viewMessage)};
   }).filter(c=>c&&(c.type==='group'||B(c.blob)));
   CHATS.splice(0,CHATS.length,...rooms);
   TASKS.splice(0,TASKS.length,...(snapshot.tasks||[]).filter(t=>B(t.ownerBotId)).map(taskView));
@@ -1391,10 +1397,13 @@ async function refreshFacts(){
   });
   refresh();
 }
-async function followRun(runId,onMessage,onStatus){
+async function followRun(runId,onMessage,onStatus,onUser){
   await BlobsApi.readRun(runId,async ev=>{
     if(ev.type==='status'&&onStatus)onStatus(ev.text||'');
-    if(ev.type==='message'&&ev.message&&ev.message.authorType!=='user')onMessage(ev.message);
+    if(ev.type==='message'&&ev.message){
+      if(ev.message.authorType==='user'){if(onUser)await onUser(ev.message)}
+      else await onMessage(ev.message);
+    }
     if(ev.type==='error')throw new Error(ev.text||'Ход не выполнен.');
     if(ev.type==='confirm'){
       const allow=await confirmDlg({title:ev.name||'Подтвердите действие',text:ev.arguments||'',ok:'Разрешить',danger:true});
@@ -1408,9 +1417,141 @@ async function followRun(runId,onMessage,onStatus){
 }
 function pushBotMessage(chat,message,appendRow){
   if(chat.msgs.some(m=>m.id===String(message.id)))return;
-  const row={id:String(message.id),from:message.authorId,text:message.content||'',t:clock(message.createdAt||new Date().toISOString())};
+  const row=viewMessage(message);
   chat.msgs.push(row);
-  if(appendRow)appendRow(row);
+  if(appendRow)paintShots(appendRow(row));
+}
+function fileBytes(n){
+  n=Number(n)||0;
+  if(n<1024)return n+' Б';
+  if(n<1048576){const kb=n/1024;return (kb<10?kb.toFixed(1):String(Math.round(kb))).replace('.',',')+' КБ'}
+  return (n/1048576).toFixed(1).replace('.',',')+' МБ';
+}
+function shownName(name){
+  if(!name)return 'file';
+  try{if(/%[0-9A-Fa-f]{2}/.test(name))return decodeURIComponent(name)}catch(_){}
+  return name;
+}
+function messageFiles(m){
+  const raw=[].concat(Array.isArray(m.attachments)?m.attachments:[],Array.isArray(m.files)?m.files:[],Array.isArray(m.attachmentIds)?m.attachmentIds.map(id=>({id,name:'file'})):[]);
+  const seen=new Set(),cards=[];
+  raw.forEach(a=>{
+    if(!a||typeof a!=='object'||(a.base64&&a.id==null))return;
+    const name=shownName(a.name);
+    const key=a.id!=null?String(a.id):name;
+    if(seen.has(key))return;
+    seen.add(key);
+    const media=a.mediaType||a.contentType||'';
+    const size=typeof a.size==='number'?a.size:(typeof a.length==='number'?a.length:null);
+    cards.push({id:a.id!=null?String(a.id):'',name,ext:(name.split('.').pop()||'').slice(0,4).toUpperCase(),size:size==null?'':fileBytes(size),mediaType:media});
+  });
+  return cards;
+}
+function viewMessage(m){
+  const cards=messageFiles(m);
+  return {id:String(m.id),from:m.authorType==='user'?'me':m.authorId,text:m.content||'',t:clock(m.createdAt||new Date().toISOString()),file:cards[0],files:cards};
+}
+function filesOf(m){return m.files&&m.files.length?m.files:(m.file?[m.file]:[])}
+function fileMarkup(file){
+  const image=(file.mediaType||'').startsWith('image/');
+  const att=file.id?` data-att="${esc(file.id)}" data-name="${esc(file.name||'file')}"`:'';
+  const img=image?`<img class="shot" alt="${esc(file.name||'')}"${file.url?` src="${esc(file.url)}"`:''}${att}>`:'';
+  return `${img}<div class="file"${att}><span class="ftile">${esc(file.ext||fileExt(file.name||''))}</span><div><b>${esc(file.name||'file')}</b><span>${esc(file.size||'')}</span></div></div>`;
+}
+function paintShots(root){
+  if(!root||!root.querySelectorAll||!BlobsApi.session)return;
+  root.querySelectorAll('img.shot[data-att]').forEach(img=>{
+    if(img.getAttribute('src')||img.dataset.loading)return;
+    img.dataset.loading='1';
+    BlobsApi.attachmentBlob(img.dataset.att).then(blob=>{img.src=URL.createObjectURL(blob)}).catch(()=>{delete img.dataset.loading});
+  });
+}
+function restamp(local,uploaded){
+  if(!local||!local.files||!uploaded)return;
+  local.files.forEach((card,i)=>{
+    const a=uploaded[i];
+    if(!card||!a||a.id==null)return;
+    card.id=String(a.id);
+    if(a.name)card.name=shownName(a.name);
+    if(a.mediaType)card.mediaType=a.mediaType;
+  });
+  local.file=local.files[0];
+}
+function stagedCard(file){
+  const name=file.name||'file';
+  const media=file.type||'application/octet-stream';
+  const card={name,ext:(name.split('.').pop()||'FILE').slice(0,4).toUpperCase(),size:fileBytes(file.size||0),mediaType:media};
+  if(media.startsWith('image/'))card.url=URL.createObjectURL(file);
+  return card;
+}
+function useAttachments(comp){
+  const input=H('<input type="file" hidden multiple>');
+  const pend=H('<div class="pend" hidden></div>');
+  comp.before(pend);
+  comp.appendChild(input);
+  const items=[];
+  const paint=()=>{
+    pend.hidden=!items.length;
+    pend.innerHTML=items.map((it,i)=>`<button type="button" data-i="${i}"><b>${esc(it.card.name)}</b><i>${esc(it.card.size)}</i><span aria-hidden="true">×</span></button>`).join('');
+    const field=$('.in',comp);
+    comp.classList.toggle('has',!!(field&&field.value.trim())||!!items.length);
+  };
+  pend.addEventListener('click',e=>{
+    const b=e.target.closest('[data-i]');
+    if(!b)return;
+    const it=items.splice(+b.dataset.i,1)[0];
+    if(it&&it.card.url)URL.revokeObjectURL(it.card.url);
+    paint();
+  });
+  input.addEventListener('change',()=>{
+    [...input.files].forEach(file=>items.push({file,card:stagedCard(file)}));
+    input.value='';
+    paint();
+  });
+  $('.att2',comp).onclick=e=>{
+    e.preventDefault();
+    cpop(e.currentTarget,`<button data-k="ph">${ic('photo')}Фото</button><button data-k="fl">${ic('attach')}Файл</button>`,k=>{
+      input.accept=k==='ph'?'image/*':'';
+      input.click();
+    });
+  };
+  return {take(){const out=items.splice(0);paint();return out},paint};
+}
+async function openAttachment(el){
+  if(!BlobsApi.session||!el||!el.dataset.att)return;
+  try{
+    const blob=await BlobsApi.attachmentBlob(el.dataset.att);
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download=el.dataset.name||'file';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+  }catch(err){toast(err.message||'Файл не скачался')}
+}
+async function sendFiles(roomId,text,fileList){
+  fileList=fileList||[];
+  if(fileList.length&&!BlobsApi.device)await BlobsApi.ensureDevice();
+  const uploaded=[];
+  for(const file of fileList)uploaded.push(await BlobsApi.uploadAttachment(roomId,file));
+  const payloads=[];
+  for(const file of fileList)payloads.push(await BlobsApi.filePayload(file));
+  const sent=await BlobsApi.send(roomId,text,payloads);
+  let bound=false;
+  const bind=async message=>{
+    const n=Number(message&&typeof message==='object'?message.id:message);
+    if(bound||!Number.isFinite(n)||n<=0)return;
+    bound=true;
+    await Promise.all(uploaded.filter(a=>a&&a.id!=null).map(a=>BlobsApi.bindAttachment(a.id,n)));
+  };
+  if(sent&&sent.message)await bind(sent.message);
+  else if(sent&&sent.messageId)await bind(sent.messageId);
+  const finish=async ()=>{
+    if(bound||!uploaded.some(a=>a&&a.id!=null)||!sent||!sent.clientRequestId)return;
+    const replica=await BlobsApi.replica();
+    const hit=(replica.messages||[]).find(m=>m.clientRequestId===sent.clientRequestId);
+    if(hit)await bind(hit);
+  };
+  return {sent,bind,uploaded,finish};
 }
 function scheduleWords(json){
   let s={};try{s=JSON.parse(json||'{}')}catch(_){}
@@ -2898,26 +3039,23 @@ function openDispatcher(q){
   const shb=$('.sh-b',sh);shb.style.flex='1';
   const wrap=H(`<div class="dcomp"><form class="comp"><button type="button" class="ib att2" aria-label="Прикрепить">${ic('attach')}</button><button type="button" class="ib tob" aria-label="Кому: Авто">${DSH}</button><input class="in" placeholder="Спросите о блобах" aria-label="Вопрос диспетчеру" autocomplete="off" enterkeyhint="send"><button type="button" class="ib mic" aria-label="Голосовой ввод">${ic('mic')}</button><button class="sendb" aria-label="Отправить">${ic('send')}</button></form></div>`);
   sh.appendChild(wrap);const comp=$('.comp',wrap),inp=$('input',comp),log=$('.dlog',ov);
-  inp.addEventListener('input',()=>comp.classList.toggle('has',!!inp.value.trim()));
+  const tray=useAttachments(comp);
+  inp.addEventListener('input',()=>tray.paint());
   let target=null;
   $('.tob',comp).onclick=e=>{e.preventDefault();const bt=e.currentTarget;cpop(bt,`<button data-k="auto">${DSH}Авто${target?'':ic('chk','ck2')}</button>${BLOBS.map(x=>`<button data-k="${x.id}">${avatar(x.color)}${esc(x.name)}${target===x.id?ic('chk','ck2'):''}</button>`).join('')}`,k=>{
     target=k==='auto'?null:k;const x=target&&B(target);bt.innerHTML=x?avatar(x.color):DSH;bt.setAttribute('aria-label','Кому: '+(x?x.name:'Авто'));inp.placeholder=x?'Сообщение для '+x.name:'Спросите о блобах'})};
-  $('.att2',comp).onclick=e=>{e.preventDefault();cpop(e.currentTarget,`<button data-k="ph">${ic('photo')}Фото</button><button data-k="fl">${ic('attach')}Файл</button>`,k=>{
-    if(log.querySelector('.chips'))log.innerHTML='';
-    const file=k==='ph'?{name:'фото_0612.jpg',size:'1,8 МБ',ext:'JPG'}:{name:'документ.pdf',size:'240 КБ',ext:'PDF'};
-    const text=k==='ph'?'Фото':'Документ';
-    add(H(`<div class="mrow me"><div class="slide"><div class="bub">${esc(text)}<div class="file"><span class="ftile">${file.ext}</span><div><b>${esc(file.name)}</b><span>${file.size}</span></div></div></div></div></div>`));
-    DLOG.push({who:'me',text,file})})};
   $('.mic',comp).onclick=e=>{e.preventDefault();Cap.play(Cap.name,Cap.color,[{bud:1,key:'listen',hold:window.MFAST?120:1800},{back:1,hold:60}])};
   const empty=()=>{log.innerHTML=`<div style="display:grid;justify-items:center;gap:12px;padding:30px 0 10px;color:var(--k-5f5f65)"><span style="width:84px;height:64px;display:block">${DGL()}</span></div><div class="chips" style="flex-wrap:wrap;justify-content:center;margin:0">${['Кто разберёт почту?','Запусти бэкап проекта','Найди договор с ООО «Север»','Что умеет Искра?','Напомни завтра позвонить в 10:00'].map(s=>`<button class="chip" data-q="${s}">${s}</button>`).join('')}</div>`;
     $$('[data-q]',log).forEach(c=>c.onclick=()=>ask(c.dataset.q))};
   const add=el=>{log.appendChild(el);anim(el,[{opacity:0,transform:'translateY(10px) scale(.97)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.3,1.3,.5,1)'});requestAnimationFrame(()=>shb.scrollTo({top:shb.scrollHeight,behavior:reduce?'auto':'smooth'}))};
   const bubble=(who,text)=>H(`<div class="mrow ${who==='me'?'me':''}"><div class="slide">${who==='me'?'':(who==='disp'?`<span class="gic" style="width:30px;height:30px;color:var(--k-c8c8cc);align-self:flex-end">${DGL()}</span>`:faceOf(who))}<div class="bub">${who!=='me'?`<div class="nm">${who==='disp'?'Диспетчер':B(who).name}</div>`:''}${esc(text)}</div></div></div>`);
+  const meBubble=(text,cards)=>H(`<div class="mrow me"><div class="slide"><div class="bub">${text?esc(text):''}${(cards||[]).map(fileMarkup).join('')}</div></div></div>`);
   let busy=false;
-  async function ask(text){if(busy)return;busy=true;
-    if(BlobsApi.session){try{await askLive(text)}catch(err){add(bubble('disp',err.message||'Сервер не ответил'))}finally{busy=false}return}
+  async function ask(text,staged){staged=staged||[];if(busy)return;if(!String(text||'').trim()&&!staged.length)return;busy=true;
+    if(BlobsApi.session){try{await askLive(text,staged)}catch(err){add(bubble('disp',err.message||'Сервер не ответил'))}finally{busy=false}return}
     if(log.querySelector('.chips'))log.innerHTML='';
-    add(bubble('me',text));DLOG.push({who:'me',text});
+    const cards=staged.map(s=>s.card);
+    add(meBubble(text,cards));paintShots(log);DLOG.push({who:'me',text,file:cards[0]});
     const r=target?{who:target}:routeQ(text);
     const card=H(`<div class="grp" style="padding:12px 14px;display:grid;gap:10px;margin:6px 0"><div class="sm mu rl" style="display:flex;align-items:center;gap:8px"><span class="spinner w" style="width:14px;height:14px;border-width:2px"></span>Диспетчер выбирает, кто ответит</div><div class="ravs" style="display:flex;gap:10px;position:relative">${BLOBS.map(b=>`<span class="ra" data-b="${b.id}" style="display:grid;justify-items:center;gap:3px;font-size:calc(11px*var(--fs));color:var(--mu);transition:opacity 220ms,transform 320ms var(--sp)">${faceOf(b).replace('class="mav"','class="mav" style="width:40px;height:40px"')}<span>${b.name}</span></span>`).join('')}<i class="rhl" style="position:absolute;left:0;top:-3px;width:46px;height:46px;border-radius:50%;box-shadow:0 0 0 2px var(--k-f2f2f4);transition:transform 220ms cubic-bezier(.3,1.3,.5,1);pointer-events:none;margin-left:-3px"></i></div></div>`);
     add(card);const hl=$('.rhl',card),ras=$$('.ra',card);
@@ -2934,26 +3072,38 @@ function openDispatcher(q){
     const ans=r.text||blobAnswer(r.who,text);const bb=bubble(r.who,ans);add(bb);DLOG.push({who:r.who,text:ans});
     if(r.task){TASKS.unshift({id:'k'+Date.now(),name:'Напоминание',blob:'luna',sched:'Однократно, завтра',time:'10:00',pc:'home',on:true,last:'ещё не запускалась',ok:true});refreshRoots();
       const a=H(`<div style="display:flex;gap:8px;margin:2px 0 6px 38px"><button class="ibtn2 sec">${ic('clock')}Задачи Луны</button></div>`);add(a);$('button',a).onclick=()=>{ov._dismiss();setTimeout(()=>push('blob',{id:'luna',tab:'tasks'}),150)}}
-    else if(r.who!=='disp'){const c=CH(r.who);if(c){c.msgs.push({id:nid(),from:'me',text,t:'12:41'},{id:nid(),from:r.who,text:ans,t:'12:41'});refreshRoots()}
+    else if(r.who!=='disp'){const c=CH(r.who);if(c){c.msgs.push({id:nid(),from:'me',text,t:'12:41',file:cards[0],files:cards},{id:nid(),from:r.who,text:ans,t:'12:41'});refreshRoots()}
       const a=H(`<div style="display:flex;gap:8px;margin:2px 0 6px 38px"><button class="ibtn2 sec">${ic('chat')}Открыть чат с ${B(r.who).name==='Луна'?'Луной':B(r.who).name==='Мята'?'Мятой':B(r.who).name==='Искра'?'Искрой':B(r.who).name==='Волна'?'Волной':'Совой'}</button></div>`);add(a);
       $('button',a).onclick=()=>{ov._dismiss();setTimeout(()=>openChat(r.who),150)}}
     busy=false}
-  async function askLive(text){
+  async function askLive(text,staged){
+    staged=staged||[];
     if(log.querySelector('.chips'))log.innerHTML='';
-    add(bubble('me',text));
+    const cards=staged.map(s=>s.card);
+    add(meBubble(text,cards));
+    paintShots(log);
     const blob=target&&B(target);
     let chat=blob?CHATS.find(c=>c.type==='dm'&&c.blob===blob.id):CHATS.find(c=>c.type==='group')||CHATS[0];
     if(blob&&!chat){const room=await BlobsApi.saveRoom({title:blob.name,kind:'direct',leaderCloses:false,botIds:[blob.id]});await hydrate();refreshRoots();chat=CH(room.id)}
     if(!chat){add(bubble('disp','Нет чата, куда отправить сообщение.'));return}
-    const who=chat.type==='dm'?chat.blob:(chat.members&&chat.members[0]);
-    const sent=await BlobsApi.send(chat.id,text);
-    if(sent&&sent.replayed&&sent.message){add(bubble(sent.message.authorType==='user'?'me':(sent.message.authorId||'disp'),sent.message.content||''));return}
-    let last=null;
-    await followRun(sent.runId,message=>{last=message;pushBotMessage(chat,message)});
-    add(last?bubble(last.authorId,last.content||''):bubble('disp','Ответ не пришёл.'));
+    const local={id:nid(),from:'me',text:text||'',t:clock(new Date()),file:cards[0],files:cards.slice()};
+    chat.msgs.push(local);
+    const pack=await sendFiles(chat.id,text||'',staged.map(s=>s.file));
+    restamp(local,pack.uploaded);
+    const sent=pack.sent;
+    const note=id=>{if(id)local.id=String(id)};
+    if(sent&&sent.message&&sent.message.authorType==='user')note(sent.message.id);
+    else if(sent&&sent.messageId)note(sent.messageId);
+    if(sent&&sent.replayed&&sent.message&&sent.message.authorType!=='user'){add(bubble(sent.message.authorId||'disp',sent.message.content||''))}
+    else if(sent&&sent.runId){
+      let last=null;
+      await followRun(sent.runId,message=>{last=message;pushBotMessage(chat,message)},null,message=>pack.bind(message));
+      add(last?bubble(last.authorId,last.content||''):bubble('disp','Ответ не пришёл.'));
+    }
+    await pack.finish();
     refreshRoots();
   }
-  comp.addEventListener('submit',e=>{e.preventDefault();const t=inp.value.trim();if(!t)return;inp.value='';comp.classList.remove('has');ask(t)});
+  comp.addEventListener('submit',e=>{e.preventDefault();const t=inp.value.trim();const staged=tray.take();if(!t&&!staged.length)return;inp.value='';tray.paint();ask(t,staged)});
   empty();
   if(q)setTimeout(()=>ask(q),reduce?0:320);
   return ov}
@@ -2967,7 +3117,7 @@ function rowHTML(c,m,temp){
   const me=m.from==='me';const b=me?null:(m.from==='temp'?B('luna'):B(m.from));
   const q=m.reply?`<span class="q" data-goto="${m.reply.id}"><b>${esc(m.reply.name)}</b><span>${esc(m.reply.text)}</span></span>`:'';
   const fw=m.fwd?`<div class="fw">${ic('fwd')}Переслано от ${esc(m.fwd)}</div>`:'';
-  const file=m.file?`<div class="file"><span class="ftile">${m.file.ext||fileExt(m.file.name)}</span><div><b>${esc(m.file.name)}</b><span>${m.file.size}</span></div></div>`:'';
+  const file=filesOf(m).map(fileMarkup).join('');
   const nm=!me&&c&&c.type==='group'?`<div class="nm">${b.name}</div>`:'';
   const star=!temp&&c&&isFav(c.id,m.id)?'<svg viewBox="0 0 24 24"><path d="'+'M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z'+'"/></svg>':'';
   return `<div class="mrow ${me?'me':''}" data-id="${m.id}"><i class="ck">${ic('chk')}</i><div class="slide">${me?'':faceOf(b)}<div class="bub">${nm}${fw}${q}${esc(m.text)}${file}<span class="mt">${star}${m.t}</span></div><button class="more" aria-label="Действия с сообщением">${ic('dots')}</button></div><span class="rarrow">${ic('reply')}</span></div>`}
@@ -2981,7 +3131,7 @@ function chatScreen({id,temp=false,flash}){
    <form class="comp"><button type="button" class="ib att2" aria-label="Прикрепить">${ic('attach')}</button><input class="in" placeholder="${temp?'Сообщение не сохранится':'Сообщение'}" aria-label="Сообщение" autocomplete="off" enterkeyhint="send"><button type="button" class="ib mic" aria-label="Голосовой ввод">${ic('mic')}</button><button class="sendb" aria-label="Отправить">${ic('send')}</button></form></div>${temp?'<i class="tframe"></i>':''}`,temp?'temp':'');
   const box=$('.msgs',v),comp=$('.comp',v),inp=$('.in',v),rbar=$('.rbar',v);
   const name=m=>m.from==='me'?'Вы':(m.from==='temp'?'Луна':B(m.from).name);
-  const render=()=>{box.innerHTML=(temp?`<div class="tcard"><span class="tic">${ic('mask')}</span><b>Временный чат</b><span>Сообщения не сохраняются, не попадают в память блобов и исчезнут после выхода.</span></div>`:'')+c.msgs.map(m=>rowHTML(c,m,temp)).join('')};
+  const render=()=>{box.innerHTML=(temp?`<div class="tcard"><span class="tic">${ic('mask')}</span><b>Временный чат</b><span>Сообщения не сохраняются, не попадают в память блобов и исчезнут после выхода.</span></div>`:'')+c.msgs.map(m=>rowHTML(c,m,temp)).join('');paintShots(box)};
   render();
   requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;if(flash){const r=$(`.mrow[data-id="${flash}"]`,box);if(r){r.scrollIntoView({block:'center'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1200)}}});
   /* ---- reply ---- */
@@ -2992,32 +3142,46 @@ function chatScreen({id,temp=false,flash}){
   const clearReply=()=>{reply=null;if(rbar.hidden)return;anim(rbar,[{opacity:1},{opacity:0,transform:'translateY(6px)'}],{duration:140}).onfinish=()=>{rbar.hidden=true}};
   $('[data-rx]',v).onclick=clearReply;
   /* ---- send ---- */
-  inp.addEventListener('input',()=>comp.classList.toggle('has',!!inp.value.trim()));
+  const tray=useAttachments(comp);
+  inp.addEventListener('input',()=>tray.paint());
   const scrollEnd=()=>requestAnimationFrame(()=>box.scrollTo({top:box.scrollHeight,behavior:reduce?'auto':'smooth'}));
-  const appendRow=m=>{const el=H(rowHTML(c,m,temp));box.appendChild(el);anim(el,[{opacity:0,transform:`translate(${m.from==='me'?14:-10}px,14px) scale(.94)`},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.3,1.35,.5,1)'});scrollEnd();return el};
+  const appendRow=m=>{const el=H(rowHTML(c,m,temp));box.appendChild(el);paintShots(el);anim(el,[{opacity:0,transform:`translate(${m.from==='me'?14:-10}px,14px) scale(.94)`},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.3,1.35,.5,1)'});scrollEnd();return el};
   const typing=who=>{const el=H(`<div class="mrow typing"><div class="slide">${faceOf(who)}<div class="bub"><i></i><i></i><i></i></div></div></div>`);box.appendChild(el);scrollEnd();return el};
-  async function respond(text){
+  async function respond(text,staged,local){
+    staged=staged||[];
     if(BlobsApi.session&&!temp){
       const who=c.type==='dm'?c.blob:(c.members&&c.members[0]);
       const bot=who&&B(who);
       const ty=who?typing(who):null;
       try{
-        const sent=await BlobsApi.send(c.id,text);
+        const pack=await sendFiles(c.id,text||'',staged.map(s=>s.file));
+        restamp(local,pack.uploaded);
+        if(local){const row=$(`.mrow[data-id="${local.id}"]`,box);if(row){const n=H(rowHTML(c,local,temp));row.replaceWith(n);paintShots(n)}}
+        const sent=pack.sent;
+        const note=id=>{if(!local||id==null||id==='')return;const row=$(`.mrow[data-id="${local.id}"]`,box);local.id=String(id);if(row)row.dataset.id=local.id};
+        const bindAndNote=async message=>{const id=message&&typeof message==='object'?message.id:message;note(id);await pack.bind(message)};
+        if(sent&&sent.message&&sent.message.authorType==='user')await bindAndNote(sent.message);
+        else if(sent&&sent.messageId)await bindAndNote(sent.messageId);
         if(sent&&sent.replayed&&sent.message&&sent.message.authorType!=='user'){ty&&ty.remove();pushBotMessage(c,sent.message,appendRow)}
-        else await followRun(sent.runId,message=>{ty&&ty.remove();pushBotMessage(c,message,appendRow)},status=>{if(bot&&window.Cap)Cap.act(status?statusKey(status):'')});
+        else if(sent&&sent.runId)await followRun(sent.runId,message=>{ty&&ty.remove();pushBotMessage(c,message,appendRow)},status=>{if(bot&&window.Cap)Cap.act(status?statusKey(status):'')},message=>bindAndNote(message));
+        if(ty&&ty.isConnected)ty.remove();
+        await pack.finish();
+        if(local&&sent){const id=(sent.message&&sent.message.authorType==='user'&&sent.message.id)||sent.messageId;if(id)note(id)}
         if(bot&&window.Cap)Cap.act('');
         await refreshFacts();
         refreshRoots();
       }catch(err){ty&&ty.remove();if(bot&&window.Cap)Cap.act('');toast(err.message||'Сервер не ответил')}
       return}
     let who=temp?'luna':(c.type==='dm'?c.blob:null);
+    const q=text||staged.map(s=>s.card.name).join(', ');
     if(c.type==='group'){const r=routeQ(text);who=c.members.includes(r.who)?r.who:c.members[Math.floor(Math.random()*c.members.length)];
       const rm={id:nid(),type:'route',blob:who,pending:true};c.msgs.push(rm);const re=appendRow(rm);await wait(window.MFAST?150:900);rm.pending=false;const n=H(rowHTML(c,rm,temp));re.replaceWith(n);anim(n,[{transform:'scale(.9)'},{transform:'none'}],{duration:300,easing:'cubic-bezier(.3,1.5,.5,1)'})}
     await wait(250);const ty=typing(who);await wait(window.MFAST?150:1000);ty.remove();
-    const ans=temp?'Поняла. Это останется только здесь — после выхода я ничего не запомню.':blobAnswer(who,text);
+    const ans=temp?'Поняла. Это останется только здесь — после выхода я ничего не запомню.':blobAnswer(who,q);
     const m={id:nid(),from:temp?'temp':who,text:ans,t:'12:41'};c.msgs.push(m);appendRow(m);if(!temp)refreshRoots()}
-  comp.addEventListener('submit',e=>{e.preventDefault();const t=inp.value.trim();if(!t)return;inp.value='';comp.classList.remove('has');
-    const m={id:nid(),from:'me',text:t,t:clock(new Date())};if(reply){m.reply={...reply}}c.msgs.push(m);clearReply();appendRow(m);if(!temp)refreshRoots();respond(t)});
+  comp.addEventListener('submit',e=>{e.preventDefault();const t=inp.value.trim();const staged=tray.take();if(!t&&!staged.length)return;inp.value='';tray.paint();
+    const cards=staged.map(s=>s.card);
+    const m={id:nid(),from:'me',text:t,t:clock(new Date()),file:cards[0],files:cards};if(reply){m.reply={...reply}}c.msgs.push(m);clearReply();appendRow(m);if(!temp)refreshRoots();respond(t,staged,m)});
 
   /* ---- selection mode ---- */
   const picked=new Set();
@@ -3027,12 +3191,12 @@ function chatScreen({id,temp=false,flash}){
   const togglePick=row=>{const id=row.dataset.id;if(picked.has(id)){picked.delete(id);row.classList.remove('picked')}else{picked.add(id);row.classList.add('picked')}updSel()};
   v._beforeBack=()=>{if(v.classList.contains('sel')){exitSel();return false}return true};
   const msgsOf=ids=>c.msgs.filter(m=>ids.includes(m.id));
-  const copyMsgs=ids=>{const t=msgsOf(ids).map(m=>m.text).join('\n');try{navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}toast(ids.length>1?`Скопировано: ${ids.length}`:'Скопировано','copy')};
+  const copyMsgs=ids=>{const t=msgsOf(ids).map(m=>[m.text].concat(filesOf(m).map(f=>f.name)).filter(Boolean).join('\n')).join('\n');try{navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}toast(ids.length>1?`Скопировано: ${ids.length}`:'Скопировано','copy')};
   const favMsgs=ids=>{let added=0;ids.forEach(id=>{if(isFav(c.id,id)){if(ids.length===1){FAV.splice(FAV.findIndex(f=>f.type==='msg'&&f.chat===c.id&&f.id===id),1);added=-1}}else{FAV.unshift({type:'msg',chat:c.id,id});added++}});
     ids.forEach(id=>{const r=$(`.mrow[data-id="${id}"]`,box);if(r){const m=c.msgs.find(x=>x.id===id);r.replaceWith(H(rowHTML(c,m,temp)))}});
     toast(added<0?'Убрано из избранного':(ids.length>1?`В избранном: ${ids.length}`:'Добавлено в избранное'),'star');refreshRoots()};
   const fwdMsgs=ids=>{const list=CHATS.filter(x=>x.id!==c.id);const s=sheet(`<div class="grp">${list.map(x=>`<button class="row tap crow" data-to="${x.id}">${chatAv(x)}<div class="rt"><b>${esc(chatName(x))}</b></div>${ic('chev','ch')}</button>`).join('')}</div>`,{title:ids.length>1?`Переслать ${ids.length} ${plural(ids.length,'сообщение','сообщения','сообщений')}`:'Переслать'});
-    $$('[data-to]',s).forEach(r=>r.onclick=()=>{const tc=CH(r.dataset.to);msgsOf(ids).forEach(m=>tc.msgs.push({id:nid(),from:'me',text:m.text,file:m.file,t:'12:41',fwd:name(m)}));s._dismiss();exitSel();refreshRoots();toast(`Переслано в «${chatName(tc)}»`,'fwd')})};
+    $$('[data-to]',s).forEach(r=>r.onclick=()=>{const tc=CH(r.dataset.to);msgsOf(ids).forEach(m=>tc.msgs.push({id:nid(),from:'me',text:m.text,file:m.file,files:m.files,t:'12:41',fwd:name(m)}));s._dismiss();exitSel();refreshRoots();toast(`Переслано в «${chatName(tc)}»`,'fwd')})};
   const delMsgs=async ids=>{const n=ids.length;if(!await confirmDlg({title:n>1?`Удалить ${n} ${plural(n,'сообщение','сообщения','сообщений')}?`:'Удалить сообщение?',text:temp?'':'Сообщение удалится из чата на всех устройствах.',ok:'Удалить'}))return;
     if(BlobsApi.session&&!temp){try{for(const id of ids){if(/^\d+$/.test(id))await BlobsApi.deleteMessage(id)}}catch(err){toast(err.message||'Сервер не ответил');return}}
     exitSel();const rows=ids.map(id=>$(`.mrow[data-id="${id}"]`,box));ids.forEach(id=>{const i=c.msgs.findIndex(m=>m.id===id);if(i>=0)c.msgs.splice(i,1);const f=FAV.findIndex(x=>x.type==='msg'&&x.chat===c.id&&x.id===id);if(f>=0)FAV.splice(f,1)});
@@ -3068,7 +3232,8 @@ function chatScreen({id,temp=false,flash}){
   let st=null;const TH=56;
   box.addEventListener('pointerdown',e=>{if(e.button>0)return;const row=e.target.closest('.mrow');if(!row||!row.dataset.id||row.classList.contains('typing'))return;
     if(e.target.closest('.more'))return;
-    st={row,slide:$('.slide',row),arrow:$('.rarrow',row),x0:e.clientX,y0:e.clientY,pid:e.pointerId,mode:null,hit:false,onBub:!!e.target.closest('.bub'),q:e.target.closest('.q')};
+    const fileHit=e.target.closest('.file,img.shot');
+    st={row,slide:$('.slide',row),arrow:$('.rarrow',row),x0:e.clientX,y0:e.clientY,pid:e.pointerId,mode:null,hit:false,onBub:!!e.target.closest('.bub'),onFile:fileHit&&fileHit.dataset.att?fileHit:null,q:e.target.closest('.q')};
     st.lp=setTimeout(()=>{if(st&&!st.mode){st.mode='lp';if(v.classList.contains('sel'))togglePick(row);else enterSel(row)}},440)});
   box.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.pid)return;const dx=e.clientX-st.x0,dy=e.clientY-st.y0;
     if(!st.mode){if(Math.abs(dx)>8||Math.abs(dy)>8){clearTimeout(st.lp);
@@ -3082,6 +3247,7 @@ function chatScreen({id,temp=false,flash}){
     if(s.mode||e.type!=='pointerup')return;
     if(v.classList.contains('sel')){togglePick(s.row);return}
     if(s.q){const g=$(`.mrow[data-id="${s.q.dataset.goto}"]`,box);if(g){g.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'});g.classList.remove('flash');void g.offsetWidth;g.classList.add('flash')}return}
+    if(s.onFile){openAttachment(s.onFile);return}
     if(s.onBub)openCtx(s.row)};
   box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
   box.addEventListener('contextmenu',e=>{if(e.target.closest('.mrow'))e.preventDefault()});
@@ -3100,9 +3266,6 @@ function chatScreen({id,temp=false,flash}){
   v._kb=padUpd;
   if(window.ResizeObserver){const ro=new ResizeObserver(()=>padUpd());ro.observe(compw);ro.observe(box)}
   requestAnimationFrame(padUpd);
-  /* paperclip + pick-blob popovers (composer.html) */
-  $('.att2',v).onclick=e=>{e.preventDefault();cpop(e.currentTarget,`<button data-k="ph">${ic('photo')}Фото</button><button data-k="fl">${ic('attach')}Файл</button>`,k=>{
-    const m={id:nid(),from:'me',text:k==='ph'?'Фото':'Документ',t:'12:41',file:k==='ph'?{name:'фото_0612.jpg',size:'1,8 МБ',ext:'JPG'}:{name:'документ.pdf',size:'240 КБ',ext:'PDF'}};c.msgs.push(m);appendRow(m);if(!temp)refreshRoots()})};
   $('.mic',v).onclick=e=>{e.preventDefault();Cap.play(Cap.name,Cap.color,[{bud:1,key:'listen',hold:window.MFAST?120:1800},{back:1,hold:60}])};
   const prevHide=v._onHide;
   v._onHide=()=>{Cap.detach(c.id);prevHide&&prevHide()};
@@ -3319,7 +3482,7 @@ SCREENS.fav=()=>{const v=mkView('fav',`<div class="nav"><div class="bar"><button
       return `<div class="mrow me" data-fi="${i}"><div class="slide"><div class="bub">${f.text?esc(f.text):''}${file}<span class="mt">${f.t||''}</span></div></div></div>`}
     const c=CH(f.chat);
     if(f.type==='msg'){const m=c&&c.msgs.find(x=>x.id===f.id);if(!m)return '';const who=m.from==='me'?null:B(m.from);
-      return `<div class="mrow" data-fi="${i}"><div class="slide"><div class="bub">${src(f,who,c)}${esc(m.text||'')}${m.file?`<div class="file"><span class="ftile">${m.file.ext||fileExt(m.file.name)}</span><div><b>${esc(m.file.name)}</b><span>${m.file.size}</span></div></div>`:''}<span class="mt">${m.t||''}</span></div></div></div>`}
+      return `<div class="mrow" data-fi="${i}"><div class="slide"><div class="bub">${src(f,who,c)}${esc(m.text||'')}${filesOf(m).map(fileMarkup).join('')}<span class="mt">${m.t||''}</span></div></div></div>`}
     if(f.type==='file'){const who=B(f.from);
       return `<div class="mrow" data-fi="${i}"><div class="slide"><div class="bub">${src(f,who,c)}<div class="file"><span class="ftile">${esc(f.ext)}</span><div><b>${esc(f.name)}</b><span>${esc(f.size)}</span></div></div></div></div></div>`}
     if(f.type==='chat'&&c){return `<div class="mrow" data-fi="${i}"><div class="slide"><div class="bub"><button class="fsrc" type="button" data-open="${c.id}">${ic('fwd')}<span>Чат</span></button><div class="fchat">${chatAv(c)}<div><b>${esc(chatName(c))}</b><span>${esc(((lastMsg(c)||{}).text)||'')}</span></div></div></div></div></div>`}
