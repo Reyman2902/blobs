@@ -1,4 +1,4 @@
--keep class com.reyman2902.blobs.AppUpdatePlugin { *; }
+-keep class blobs.app.AppUpdatePlugin { *; }
 
 # Add project specific ProGuard rules here.
 # You can control the set of applied configuration files using the

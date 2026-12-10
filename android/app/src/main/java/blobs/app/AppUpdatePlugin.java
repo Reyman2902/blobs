@@ -1,4 +1,4 @@
-package com.reyman2902.blobs;
+package blobs.app;
 
 import android.content.Intent;
 import android.net.Uri;

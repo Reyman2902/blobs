@@ -3,7 +3,7 @@
 Мобильное приложение Blobs. Это обычный сайт (`www/index.html`), упакованный в приложение через [Capacitor](https://capacitorjs.com/). Бэкенда пока нет: приложение работает как макет.
 
 - Название: **Blobs**
-- ID приложения: `com.reyman2902.blobs`
+- ID приложения: `blobs.app`
 - Только портретная ориентация, тёмный фон `#0c0c0d`
 
 ## Что внутри
@@ -22,7 +22,7 @@
 
 Нужен только браузер и бесплатный аккаунт GitHub.
 
-1. Зайди на [codemagic.io](https://codemagic.io/) и нажми **Sign up** → **Sign in with GitHub**. Разреши доступ к репозиторию `Reyman2902/blobs`.
+1. Зайди на [codemagic.io](https://codemagic.io/) и нажми **Sign up** → **Sign in with GitHub**. Разреши доступ к репозиторию `blobs`.
 2. Нажми **Add application**, выбери GitHub и репозиторий `blobs`.
 3. Когда спросит тип проекта, выбери вариант с **codemagic.yaml** (Configuration as code). Не выбирай Workflow Editor.
 4. Нажми **Start new build**, выбери ветку `main` и workflow **`ios-unsigned`**, нажми **Start new build**.
