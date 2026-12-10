@@ -50,6 +50,8 @@
 
 ## Часть 3. Android APK
 
+Готовый debug-APK уже лежит в репозитории: [`dist/Blobs-debug.apk`](dist/Blobs-debug.apk). Его можно скачать с GitHub и открыть на телефоне. Для установки разреши «Установку из неизвестных источников».
+
 Вариант А, через Codemagic:
 
 1. В Codemagic нажми **Start new build**, выбери workflow **`android-debug`**.

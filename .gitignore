@@ -18,3 +18,5 @@ android/local.properties
 android/.idea/
 *.apk
 *.aab
+# Готовый debug-APK, чтобы скачать его прямо из репозитория.
+!dist/Blobs-debug.apk
