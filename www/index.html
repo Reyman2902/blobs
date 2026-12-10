@@ -1080,6 +1080,7 @@ html[data-theme=light]{--dg:#c0434d;--ok:#1d9a4a;--k-00000033:#00000015;--k-0000
 </defs></svg>
       <div class="cap-host" id="capHost"></div>
     </div>
+<script src="server.js"></script>
 <script>
 (()=>{'use strict';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1250,7 +1251,8 @@ function avatar(color,cls='mav',look){const id=++uid;return `<svg class="${cls}"
 function groupAvatar(cols,cls='mav'){const id=++uid;const [a='#3a3a40',b='#55555b',c='#8a8a90']=cols;return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><defs>${defs(id)}</defs>${body(a,28,40,.3,id,true)}${body(b,72,40,.3,id)}${body(c,50,66,.4,id)}</svg>`}
 
 /* ---------- demo data (neutral fake data) ---------- */
-const ME={login:'volchok',email:'volchok@example.ru'};
+const ME={login:'',email:''};
+const ACCOUNT={email:'',tokensUsed:0,tokenLimit:0};
 const PLAN={name:'Blobs Plus',renew:'6 января',week:38,month:64};
 const ACTIVITY={luna:42,myata:128,iskra:36,volna:64,sova:51};
 const PCS=[
@@ -1305,6 +1307,67 @@ const CHATS=[
   {id:'l2',from:'luna',text:'Договорились: каждые два часа с 11:00 до 19:00.',t:'11:00'}]}
 ];
 const CH=id=>CHATS.find(c=>c.id===id);
+function clock(iso){const d=iso instanceof Date?iso:new Date(iso);if(Number.isNaN(d.getTime()))return '';return d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
+function colorOf(id){let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))>>>0;return BCOLORS[h%BCOLORS.length]}
+function clearAccountLists(){BLOBS.splice(0);PCS.splice(0);CHATS.splice(0);TASKS.splice(0);MEM.splice(0);FAV.splice(0);ACTIVE.splice(0)}
+function applyReplica(snapshot,devices,account){
+  const memory=snapshot.memory||[];
+  const bots=(snapshot.bots||[]).map(b=>{
+    const fact=memory.find(f=>f.ownerId===b.id&&f.key==='характер'&&(f.shortValue||f.value));
+    const line=((fact&&(fact.shortValue||fact.value))||b.systemPrompt||'').trim().split('\n')[0];
+    return {id:b.id,name:b.name||'Блоб',color:colorOf(b.id),role:line.slice(0,80)||'Помощник',char:'',tools:[],pc:''};
+  });
+  BLOBS.splice(0,BLOBS.length,...bots);
+  const mine=BlobsApi.device&&BlobsApi.device.deviceId;
+  PCS.splice(0,PCS.length,...(devices||[]).map(d=>({id:d.deviceId,name:d.name||'Устройство',kind:d.deviceId===mine?'phone':'pc',os:'',online:!!d.online,seen:d.online?'в сети':'не в сети',ver:'',ip:''})));
+  const members={};
+  (snapshot.members||[]).forEach(m=>{(members[m.roomId]||(members[m.roomId]=[])).push(m.botId)});
+  const msgs={};
+  (snapshot.messages||[]).forEach(m=>{(msgs[m.roomId]||(msgs[m.roomId]=[])).push(m)});
+  const rooms=(snapshot.rooms||[]).filter(r=>r.kind!=='bot_dm'&&r.kind!=='bot_archive').map(r=>{
+    const ids=(members[r.id]||[]).filter(id=>B(id));
+    const group=r.kind==='group'||ids.length!==1;
+    return {id:r.id,type:group?'group':'dm',name:r.title||'Чат',blob:group?undefined:ids[0],members:ids,msgs:(msgs[r.id]||[]).filter(m=>m.authorType!=='tool').map(m=>({id:String(m.id),from:m.authorType==='user'?'me':m.authorId,text:m.content||'',t:clock(m.createdAt)}))};
+  }).filter(c=>c.type==='group'||B(c.blob));
+  CHATS.splice(0,CHATS.length,...rooms);
+  TASKS.splice(0,TASKS.length,...(snapshot.tasks||[]).filter(t=>B(t.ownerBotId)).map(t=>({id:t.id,name:t.title||'Задача',blob:t.ownerBotId,sched:t.scheduleText||'',time:'',pc:t.deviceId||'',on:!!t.enabled,last:t.nextRunUtc?clock(t.nextRunUtc):'ещё не запускалась',ok:true,err:'',scheduleJson:t.scheduleJson||'{}',roomId:t.roomId||'',description:t.description||'',needsComputer:!!t.needsComputer})));
+  MEM.splice(0,MEM.length,...memory.filter(f=>f.status!=='deleted'&&f.key!=='характер'&&(f.shortValue||f.value)).map(f=>({id:f.id,scope:f.scope==='bot'?f.ownerId:'global',text:f.shortValue||f.value,when:f.updatedAt?clock(f.updatedAt):'',src:''})));
+  FAV.splice(0);ACTIVE.splice(0);
+  if(account){ACCOUNT.email=account.email||'';ACCOUNT.tokensUsed=account.tokensUsed||0;ACCOUNT.tokenLimit=account.tokenLimit||0;if(account.email){ME.email=account.email;ME.login=account.email.split('@')[0]||account.email}}
+}
+async function hydrate(){
+  const replica=await BlobsApi.replica();
+  const devices=await BlobsApi.devices();
+  let account=null;try{account=await BlobsApi.account()}catch(_){}
+  applyReplica(replica,devices,account);
+}
+function pickDevice(ids,names){return new Promise(resolve=>{
+  let picked=false;
+  const rows=(ids||[]).map((id,i)=>`<button class="row tap" data-id="${esc(id)}"><div class="rt"><b>${esc((names&&names[i])||id)}</b></div></button>`).join('');
+  const s=sheet(`<div class="grp">${rows||'<div class="empty">Нет компьютеров в сети</div>'}</div>`,{title:'Где выполнить',onClose:()=>{if(!picked)resolve('')}});
+  s.addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;picked=true;s._dismiss();resolve(b.dataset.id)});
+})}
+async function followRun(runId,onMessage){
+  await BlobsApi.readRun(runId,async ev=>{
+    if(ev.type==='message'&&ev.message&&ev.message.authorType!=='user')onMessage(ev.message);
+    if(ev.type==='error')throw new Error(ev.text||'Ход не выполнен.');
+    if(ev.type==='confirm'){
+      const allow=await confirmDlg({title:ev.name||'Подтвердите действие',text:ev.arguments||'',ok:'Разрешить',danger:true});
+      await BlobsApi.confirm(runId,ev.id,!!allow);
+    }
+    if(ev.type==='device'){
+      const id=await pickDevice(ev.deviceIds,ev.names);
+      await BlobsApi.chooseDevice(runId,ev.id,id);
+    }
+  });
+}
+function pushBotMessage(chat,message,appendRow){
+  if(chat.msgs.some(m=>m.id===String(message.id)))return;
+  const row={id:String(message.id),from:message.authorId,text:message.content||'',t:clock(message.createdAt||new Date().toISOString())};
+  chat.msgs.push(row);
+  if(appendRow)appendRow(row);
+}
+function taskBody(t,enabled){return {id:t.id,roomId:t.roomId||'',scope:'personal',ownerBotId:t.blob,title:t.name,description:t.description||'',scheduleJson:t.scheduleJson||'{}',needsComputer:!!(t.needsComputer||t.pc),deviceId:t.pc||'',enabled}}
 const chatName=c=>c.type==='group'?c.name:B(c.blob).name;
 const chatAv=(c,cls='mav')=>c.type==='group'?groupAvatar(c.members.slice(0,3).map(m=>B(m).color),cls):avatar(B(c.blob).color,cls,B(c.blob).look);
 const lastMsg=c=>[...c.msgs].reverse().find(m=>m.from);
@@ -2335,27 +2398,31 @@ SCREENS['a-signin']=()=>{const v=authView('a-signin',`
   ['input','change','keyup','paste','focus','blur'].forEach(ev=>{l.addEventListener(ev,upd);p.addEventListener(ev,upd)});
   v._onShow=upd;upd();
   f.addEventListener('submit',async e=>{e.preventDefault();if(b._busy)return;
-    if(!l.value.trim()||!p.value){const bad=!l.value.trim()?l:p;bad.closest('.fld').classList.add('err');colSet(col,msgBox('Введите логин или почту и пароль'),true);mascotErr(v);shake(f);bad.focus();return}
-    setBusy(b,true);await wait(900);setBusy(b,false);
-    const id=l.value.trim().toLowerCase();
-    if(!((id==='volchok'||id==='volchok@example.ru')&&p.value==='Blobs2026!')){fl.classList.add('err');fp.classList.add('err');colSet(col,msgBox('Неверный логин или пароль'),true);mascotErr(v);shake(f);return}
-    mascotWin(v);await wait(reduce?50:420);enterApp()});
+    if(!l.value.trim()||!p.value){const bad=!l.value.trim()?l:p;bad.closest('.fld').classList.add('err');colSet(col,msgBox('Введите почту и пароль'),true);mascotErr(v);shake(f);bad.focus();return}
+    setBusy(b,true);
+    try{
+      await BlobsApi.login(l.value.trim(),p.value);
+      await BlobsApi.ensureDevice();
+      mascotWin(v);await wait(reduce?50:420);await enterApp();
+    }catch(err){
+      setBusy(b,false);fl.classList.add('err');fp.classList.add('err');colSet(col,msgBox(err.message||'Не удалось войти'),true);mascotErr(v);shake(f);
+    }});
   return v};
 SCREENS['a-forgot']=()=>{const v=authView('a-forgot',`<h1 style="text-align:center">Сброс пароля</h1>
   <form novalidate style="display:grid;gap:14px">${fld({id:'fg-m',label:'Почта',icon:'mail',input:'type="email" autocomplete="email" placeholder="volchok@example.ru"'})}<div class="col"><div></div></div>${btn('Отправить ссылку','pri','type="submit"')}</form>`);
   const f=$('form',v),i=$('#fg-m',v),b=$('.btn',f),col=$('.col',f);
   const upd=()=>{setDis(b,!RE_MAIL.test(i.value.trim()));i.closest('.fld').classList.remove('err');col.classList.contains('open')&&colSet(col,null,false)};i.addEventListener('input',upd);upd();
   f.addEventListener('submit',async e=>{e.preventDefault();if(!RE_MAIL.test(i.value.trim())){i.closest('.fld').classList.add('err');colSet(col,msgBox('Проверьте адрес почты'),true);mascotErr(v);return}
-    setBusy(b,true);await wait(800);setBusy(b,false);
-    $('.ac',v).innerHTML=`${ringMark()}<h1 style="text-align:center">Письмо отправлено</h1><p class="mu" style="text-align:center;margin:0">Ссылка ушла на <b style="color:var(--tx)">${esc(i.value.trim())}</b></p><button class="btn pri" data-act="back">Вернуться ко входу</button>`;mascotWin(v)});
+    colSet(col,msgBox('Сброс пароля сервер не выполняет. Войдите текущим паролем.'),true);mascotErr(v)});
   return v};
 SCREENS['a-email']=({mode='u'}={})=>{const su=mode==='u';const v=authView('a-email',`<h1 style="text-align:center">${su?'Создайте аккаунт':'Вход по коду'}</h1>
   <form novalidate style="display:grid;gap:14px">${fld({id:'em',label:'Почта',icon:'mail',input:'type="email" autocomplete="email" inputmode="email" placeholder="volchok@example.ru" spellcheck="false"'})}<div class="col"><div></div></div>${btn('Получить код','pri','type="submit"')}</form>
-  <p class="sm" style="text-align:center;color:var(--mu);margin:0">${su?'Уже есть аккаунт? <button class="lnk" data-act="go" data-to="a-signin">Войти</button>':'Вспомнили пароль? <button class="lnk" data-act="back">Войти с паролем</button>'}</p>`,{steps:su?[1,3]:[1,2]});
+  <p class="sm" style="text-align:center;color:var(--mu);margin:0">${su?'Уже есть аккаунт? <button class="lnk" data-act="go" data-to="a-signin">Войти</button>':'Вспомнили пароль? <button class="lnk" data-act="back">Войти с паролем</button>'}</p>`,{steps:su?[1,2]:[1,2]});
   const f=$('form',v),i=$('#em',v),b=$('.btn',f),col=$('.col',f);
   const upd=()=>{setDis(b,!RE_MAIL.test(i.value.trim()));i.closest('.fld').classList.remove('err');col.classList.contains('open')&&colSet(col,null,false)};i.addEventListener('input',upd);upd();
   f.addEventListener('submit',async e=>{e.preventDefault();if(b._busy)return;if(!RE_MAIL.test(i.value.trim())){i.closest('.fld').classList.add('err');colSet(col,msgBox(i.value.trim()?'Похоже, в адресе ошибка':'Введите адрес почты'),true);mascotErr(v);shake(f);return}
-    setBusy(b,true);await wait(800);setBusy(b,false);push('a-code',{mode,email:i.value.trim()})});
+    if(!su){colSet(col,msgBox('Вход по коду сервер не принимает. Войдите почтой и паролем.'),true);mascotErr(v);return}
+    push('a-creds',{email:i.value.trim()})});
   return v};
 SCREENS['a-code']=({mode='u',email=ME.email}={})=>{const su=mode==='u';
   const cells=Array.from({length:6},(_,i)=>`<input class="cell" inputmode="numeric" maxlength="6" autocomplete="${i?'off':'one-time-code'}" aria-label="Цифра ${i+1} из 6">`).join('');
@@ -2385,7 +2452,7 @@ SCREENS['a-creds']=({email=ME.email}={})=>{const v=authView('a-creds',`<h1 style
    ${fld({id:'cr-p',label:'Пароль',icon:'lock',input:'type="password" autocomplete="new-password" placeholder="Придумайте пароль"',adorn:eyeBtn(),after:'<div class="meter"><i></i></div><div class="reqs"><span class="req" data-r="len"><i>'+ic('chk')+'</i>8+ символов</span><span class="req" data-r="num"><i>'+ic('chk')+'</i>Цифра</span><span class="req" data-r="case"><i>'+ic('chk')+'</i>Aa — оба регистра</span></div>'})}
    ${fld({id:'cr-p2',label:'Повторите пароль',icon:'lock',input:'type="password" autocomplete="new-password" placeholder="Ещё раз тот же пароль"',adorn:eyeBtn(),after:'<div class="col"><div></div></div>'})}
    ${btn('Создать аккаунт','pri','type="submit"')}
-  </form>`,{steps:[3,3],size:96});
+  </form>`,{steps:[2,2],size:96});
   const f=$('form',v),l=$('#cr-l',v),p=$('#cr-p',v),p2=$('#cr-p2',v),b=$('.btn',f),h=$('#cr-h',v),col=$('.col',p2.closest('.fld')),mtr=$('.meter i',v);
   const TAKEN=['volchok','admin','ivan','test','blobs','user'];let ls='empty',lt=0;
   const sc=s=>({len:s.length>=8,num:/\d/.test(s),case:/[a-zа-я]/.test(s)&&/[A-ZА-Я]/.test(s)});
@@ -2401,15 +2468,33 @@ SCREENS['a-creds']=({email=ME.email}={})=>{const v=authView('a-creds',`<h1 style
     mtr.style.transform=`scaleX(${p.value?clamp(.15+n*.22,0,1):0})`;mtr.style.background=['#55555c','#7e7e85','#b8b8bd','#e2e2e5','#fff'][n];
     $$('.req',v).forEach(r=>r.classList.toggle('ok',!!s[r.dataset.r]));match()});
   p2.addEventListener('input',match);
-  f.addEventListener('submit',async e=>{e.preventDefault();if(b._busy)return;if(!valid()){mascotErr(v);shake(f);(ls!=='free'?l:(!Object.values(sc(p.value)).every(Boolean)?p:p2)).focus();return}
-    setBusy(b,true);await wait(1000);setBusy(b,false);ME.login=l.value;replaceTop('a-done',{})});
+  f.addEventListener('submit',async e=>{e.preventDefault();if(b._busy)return;
+    const ok=Object.values(sc(p.value)).every(Boolean)&&p.value===p2.value;
+    if(!ok){mascotErr(v);shake(f);(!Object.values(sc(p.value)).every(Boolean)?p:p2).focus();return}
+    setBusy(b,true);
+    try{
+      await BlobsApi.register(email,p.value);
+      await BlobsApi.ensureDevice();
+      ME.email=email;ME.login=l.value.trim()||email.split('@')[0];
+      setBusy(b,false);replaceTop('a-done',{});
+    }catch(err){setBusy(b,false);colSet(col,msgBox(err.message||'Не удалось создать аккаунт'),true);mascotErr(v);shake(f)}});
   return v};
 SCREENS['a-done']=()=>{const v=authView('a-done',`${ringMark()}
   <h1 style="text-align:center">Аккаунт создан</h1><button class="btn pri" id="dn-go">Начать</button>`,{back:false,size:180});
   setTimeout(()=>mascotWin(v),260);$('#dn-go',v).onclick=()=>enterApp();return v};
 
-function enterApp(){R.authed=true;viewsEl.innerHTML='';R.stack=[];R.roots={};R.authRoot=null;const v=SCREENS.chats();v.classList.add('root');R.roots.chats=v;R.tab='chats';viewsEl.appendChild(v);drawerPaint();histReplace();if(window.Cap){Cap.mount();capSync()}Isl.show(`${avatar('#f2f2f4')}<span>Вы вошли как ${esc(ME.login)}</span>`,1800)}
-function logout(){drawerHide();R.authed=false;viewsEl.innerHTML='';R.stack=[];R.roots={};showAuth()}
+async function enterApp(){
+  if(BlobsApi.session){
+    try{await hydrate()}
+    catch(err){
+      if(err.status===401){BlobsApi.clear();showAuth();return}
+      clearAccountLists();toast(err.message||'Сервер не ответил');
+    }
+  }
+  if(!ME.login)ME.login=ME.email?ME.email.split('@')[0]:'аккаунт';
+  R.authed=true;viewsEl.innerHTML='';R.stack=[];R.roots={};R.authRoot=null;const v=SCREENS.chats();v.classList.add('root');R.roots.chats=v;R.tab='chats';viewsEl.appendChild(v);drawerPaint();histReplace();if(window.Cap){Cap.mount();capSync()}
+  const who=ME.login||ME.email;if(who)Isl.show(`${avatar('#f2f2f4')}<span>Вы вошли как ${esc(who)}</span>`,1800)}
+function logout(){drawerHide();BlobsApi.logout();clearAccountLists();ME.login='';ME.email='';R.authed=false;viewsEl.innerHTML='';R.stack=[];R.roots={};showAuth()}
 function showAuth(){const v=SCREENS.welcome();v.classList.add('root');R.authRoot=v;viewsEl.appendChild(v);histReplace()}
 
 /* ================= CHATS LIST ================= */
@@ -2630,7 +2715,9 @@ function newGroupSheet(pre){
   const chk=()=>setDis(sv,picked.size<2||!$('#gn',s).value.trim());
   $('#gn',s).addEventListener('input',chk);
   $$('#gm [data-id]',s).forEach(r=>r.onclick=()=>{const id=r.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);r.classList.toggle('picked',picked.has(id));chk()});
-  sv.onclick=()=>{if(sv.classList.contains('dis'))return;const id='g'+Date.now();CHATS.unshift({id,type:'group',name:$('#gn',s).value.trim(),members:[...picked],msgs:[{id:nid(),type:'day',text:'Сегодня'}]});s._dismiss();setTimeout(()=>openChat(id),150)};
+  sv.onclick=async()=>{if(sv.classList.contains('dis')||sv._busy)return;const name=$('#gn',s).value.trim();const members=[...picked];
+    if(BlobsApi.session){setBusy(sv,true);try{const room=await BlobsApi.saveRoom({title:name,kind:'group',leaderCloses:true,botIds:members});await hydrate();refreshRoots();s._dismiss();setTimeout(()=>openChat(room.id),150)}catch(err){setBusy(sv,false);toast(err.message||'Сервер не ответил')}return}
+    const id='g'+Date.now();CHATS.unshift({id,type:'group',name,members,msgs:[{id:nid(),type:'day',text:'Сегодня'}]});s._dismiss();setTimeout(()=>openChat(id),150)};
 }
 
 
@@ -2643,10 +2730,9 @@ SCREENS.dashboard=()=>{const v=mkView('dashboard',navBar({title:'Дашборд'
     $('.body',v).innerHTML=`
     <div class="sh">Компьютеры<button class="lnk plain sm" data-act="go" data-to="pcs">Все</button></div>
     <div class="grp">${PCS.map(p=>`<button class="row tap" data-act="go" data-to="pc" data-p='{"id":"${p.id}"}'>${pcIcon(p)}<div class="rt"><b>${esc(p.name)}</b><span>${p.online?'в сети':'не в сети · '+p.seen}</span></div>${ic('chev','ch')}</button>`).join('')}</div>
-    <div class="sh">Тариф</div>
-    <div class="grp plan"><div class="row"><div class="rt"><b>${PLAN.name}</b><span>Обновление ${PLAN.renew}</span></div></div>
-      <div class="stat"><div class="lab"><span>Недельный лимит</span><em>${PLAN.week}%</em></div>${bar(PLAN.week/100)}</div>
-      <div class="stat"><div class="lab"><span>Месячный лимит</span><em>${PLAN.month}%</em></div>${bar(PLAN.month/100)}</div>
+    <div class="sh">Аккаунт</div>
+    <div class="grp plan"><div class="row"><div class="rt"><b>${esc(ME.email||ME.login)}</b><span>${ACCOUNT.tokenLimit?ACCOUNT.tokensUsed+' из '+ACCOUNT.tokenLimit+' токенов':'Токены ещё не считались'}</span></div></div>
+      ${ACCOUNT.tokenLimit?`<div class="stat"><div class="lab"><span>Лимит</span><em>${Math.min(100,Math.round(ACCOUNT.tokensUsed/ACCOUNT.tokenLimit*100))}%</em></div>${bar(ACCOUNT.tokensUsed/ACCOUNT.tokenLimit)}</div>`:''}
     </div>
     <div class="sh">Активность</div>
     <div class="grp chart">${BLOBS.map(b=>`<div class="col"><div class="hb"><i style="--p:${(ACTIVITY[b.id]||0)/maxA}"></i></div>${avatar(b.color)}<em>${ACTIVITY[b.id]||0}</em></div>`).join('')}</div>
@@ -2667,24 +2753,34 @@ SCREENS.pc=({id})=>{const p=P(id);const v=mkView('pc',navBar({title:''})+`<div c
   <div class="sh">Приложения и сервисы</div><div class="grp">${(PC_LINKS[p.id]||[]).map(l=>{const a=APPS.find(x=>x.id===l.id);const s=SERVICES.find(x=>x.id===l.id);const name=a?a.name:s?s.name:l.id;const sub=a?a.cat:(s?(s.on?'Подключено'+(s.acc?' · '+esc(s.acc):''):'Не подключено'):'');return `<div class="row">${logo(l.id)}<div class="rt"><b>${esc(name)}</b><span>${sub}</span></div></div>`}).join('')||'<div class="row mu">Пока нет</div>'}</div>
   <div style="height:22px"></div>${btn('Отключить компьютер','dgr','id="pcOff"')}`;
   $('#pcOff',v).onclick=async()=>{if(!await confirmDlg({title:`Отключить «${p.name}»?`,text:'Блобы на нём перестанут получать задачи с телефона. Подключить снова можно по коду.',ok:'Отключить'}))return;
+    if(BlobsApi.session){toast('Сервер не отключает устройство отдельным запросом.');return}
     const i=PCS.indexOf(p);PCS.splice(i,1);pop();await wait(reduce?20:300);
     const list=R.stack.find(v=>v._name==='pcs');if(list){const card=$(`[data-pc="${p.id}"]`,list);if(card){await flipRemove(card,$('#pl',list))}}refreshRoots();toast(`«${p.name}» отключён`,'pc')}};
   v._render();return v};
-SCREENS['pc-connect']=()=>{const v=mkView('pc-connect',navBar({title:'Подключить компьютер'})+`<div class="body"><div style="margin:4px 0 18px">${seg([['code','Код'],['qr','Сканировать QR']],'code')}</div><div id="cc"></div></div>`);
-  let mode='code',timer=0,done=false;
-  const success=async()=>{if(done||!v.isConnected)return;done=true;clearTimeout(timer);
-    const np={id:'kitchen',name:'Ноутбук на кухне',kind:'laptop',os:'Windows 11 Home',online:true,seen:'в сети',ver:'0.9.2'};if(!P('kitchen')){PCS.push(np);INSTALLED.kitchen=new Set();PC_LINKS.kitchen=[]}
-    $('#cc',v).innerHTML=`<div style="display:grid;justify-items:center;gap:12px;text-align:center;padding-top:30px">${ringMark()}<h1 style="font-size:calc(24px*var(--fs))">Компьютер подключён</h1><span class="pill"><span class="dot on"></span>Ноутбук на кухне · в сети</span><div style="height:12px"></div>${btn('Готово','pri','id="ccDone"')}</div>`;
-    $('.seg',v).style.display='none';$('#ccDone',v).onclick=()=>pop();refreshRoots();Isl.show(`${ic('pc').replace('<svg ','<svg width="18" height="18" ')}<span>Ноутбук на кухне подключён</span>`)};
-  const render=()=>{clearTimeout(timer);if(done)return;
-    if(mode==='code'){$('#cc',v).innerHTML=`<ol class="ol"><li>Откройте Blobs на компьютере</li><li>Настройки → Телефон → Подключить</li><li>Введите этот код</li></ol>
-      <div class="grp" style="margin-top:18px"><div class="code">K7Q·4XM</div><div class="row" style="border-top:1px solid var(--k-1e1e21)"><span class="spinner w" style="width:18px;height:18px"></span><div class="rt"><b style="font-weight:500">Ждём подтверждения на компьютере</b><span>Код действует <span id="ccT">4:59</span></span></div><button class="ibtn" id="ccCopy" aria-label="Скопировать код">${ic('copy')}</button></div></div>`;
-      $('#ccCopy',v).onclick=()=>{try{navigator.clipboard.writeText('K7Q4XM')}catch(e){}toast('Код скопирован','copy')};
-      let s=299;const tt=setInterval(()=>{const el=$('#ccT',v);if(!el){clearInterval(tt);return}s--;el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`},1000);
-      timer=setTimeout(success,window.MFAST?600:4200)}
-    else{$('#cc',v).innerHTML=`<p class="mu" style="text-align:center;margin:0 0 14px">Наведите камеру на QR-код в Blobs на компьютере: Настройки → Телефон</p><div class="vf"><i class="cr" style="left:14px;top:14px;border-right:0;border-bottom:0;border-radius:12px 0 0 0"></i><i class="cr" style="right:14px;top:14px;border-left:0;border-bottom:0;border-radius:0 12px 0 0"></i><i class="cr" style="left:14px;bottom:14px;border-right:0;border-top:0;border-radius:0 0 0 12px"></i><i class="cr" style="right:14px;bottom:14px;border-left:0;border-top:0;border-radius:0 0 12px 0"></i><i class="scan"></i></div><p class="sm mu" style="text-align:center">Ищем код…</p>`;
-      timer=setTimeout(success,window.MFAST?600:3000)}};
-  segInit($('.seg',v),m=>{mode=m;render()});render();v._onHide=()=>clearTimeout(timer);return v};
+SCREENS['pc-connect']=()=>{const v=mkView('pc-connect',navBar({title:'Подключить компьютер'})+`<div class="body"><div id="cc"></div></div>`);
+  let timer=0,poll=0,done=false,known=new Set(PCS.map(p=>p.id));
+  const success=name=>{if(done||!v.isConnected)return;done=true;clearInterval(timer);clearInterval(poll);
+    $('#cc',v).innerHTML=`<div style="display:grid;justify-items:center;gap:12px;text-align:center;padding-top:30px">${ringMark()}<h1 style="font-size:calc(24px*var(--fs))">Компьютер подключён</h1><span class="pill"><span class="dot on"></span>${esc(name)}</span><div style="height:12px"></div>${btn('Готово','pri','id="ccDone"')}</div>`;
+    $('#ccDone',v).onclick=()=>pop();refreshRoots();Isl.show(`${ic('pc').replace('<svg ','<svg width="18" height="18" ')}<span>${esc(name)} подключён</span>`)};
+  const waitDevices=()=>{poll=setInterval(async()=>{
+    if(!v.isConnected||done){clearInterval(poll);return}
+    try{const list=await BlobsApi.devices();const fresh=(list||[]).find(d=>!known.has(d.deviceId));
+      if(fresh){await hydrate();refreshRoots();success(fresh.name||'Компьютер')}}catch(_){}
+  },2000)};
+  const render=async()=>{
+    if(!BlobsApi.session){$('#cc',v).innerHTML='<p class="mu" style="text-align:center">Сначала войдите в аккаунт.</p>';return}
+    $('#cc',v).innerHTML='<p class="mu" style="text-align:center">Запрашиваем код…</p>';
+    try{
+      const pair=await BlobsApi.pairStart();
+      const code=pair.code||'';
+      const shown=code.length>3?code.slice(0,3)+'·'+code.slice(3):code;
+      $('#cc',v).innerHTML=`<ol class="ol"><li>Откройте Blobs на компьютере</li><li>Введите этот код в привязке устройства</li></ol>
+        <div class="grp" style="margin-top:18px"><div class="code">${esc(shown)}</div><div class="row" style="border-top:1px solid var(--k-1e1e21)"><span class="spinner w" style="width:18px;height:18px"></span><div class="rt"><b style="font-weight:500">Ждём компьютер</b><span>Код действует <span id="ccT">10:00</span></span></div><button class="ibtn" id="ccCopy" aria-label="Скопировать код">${ic('copy')}</button></div></div>`;
+      $('#ccCopy',v).onclick=()=>{try{navigator.clipboard.writeText(code)}catch(e){}toast('Код скопирован','copy')};
+      let s=600;timer=setInterval(()=>{const el=$('#ccT',v);if(!el){clearInterval(timer);return}s--;if(s<=0){clearInterval(timer);clearInterval(poll);el.textContent='0:00'}else el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`},1000);
+      waitDevices();
+    }catch(err){$('#cc',v).innerHTML=`<p class="mu" style="text-align:center">${esc(err.message||'Сервер не ответил')}</p>`}};
+  render();v._onHide=()=>{clearInterval(timer);clearInterval(poll)};return v};
 
 /* ================= DISPATCHER (bottom sheet, reachable everywhere) ================= */
 const DLOG=[];
@@ -2737,7 +2833,9 @@ function openDispatcher(q){
   const add=el=>{log.appendChild(el);anim(el,[{opacity:0,transform:'translateY(10px) scale(.97)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.3,1.3,.5,1)'});requestAnimationFrame(()=>shb.scrollTo({top:shb.scrollHeight,behavior:reduce?'auto':'smooth'}))};
   const bubble=(who,text)=>H(`<div class="mrow ${who==='me'?'me':''}"><div class="slide">${who==='me'?'':(who==='disp'?`<span class="gic" style="width:30px;height:30px;color:var(--k-c8c8cc);align-self:flex-end">${DGL()}</span>`:avatar(B(who).color))}<div class="bub">${who!=='me'?`<div class="nm">${who==='disp'?'Диспетчер':B(who).name}</div>`:''}${esc(text)}</div></div></div>`);
   let busy=false;
-  async function ask(text){if(busy)return;busy=true;if(log.querySelector('.chips'))log.innerHTML='';
+  async function ask(text){if(busy)return;busy=true;
+    if(BlobsApi.session){try{await askLive(text)}catch(err){add(bubble('disp',err.message||'Сервер не ответил'))}finally{busy=false}return}
+    if(log.querySelector('.chips'))log.innerHTML='';
     add(bubble('me',text));DLOG.push({who:'me',text});
     const r=target?{who:target}:routeQ(text);
     const card=H(`<div class="grp" style="padding:12px 14px;display:grid;gap:10px;margin:6px 0"><div class="sm mu rl" style="display:flex;align-items:center;gap:8px"><span class="spinner w" style="width:14px;height:14px;border-width:2px"></span>Диспетчер выбирает, кто ответит</div><div class="ravs" style="display:flex;gap:10px;position:relative">${BLOBS.map(b=>`<span class="ra" data-b="${b.id}" style="display:grid;justify-items:center;gap:3px;font-size:calc(11px*var(--fs));color:var(--mu);transition:opacity 220ms,transform 320ms var(--sp)">${avatar(b.color).replace('class="mav"','class="mav" style="width:40px;height:40px"')}<span>${b.name}</span></span>`).join('')}<i class="rhl" style="position:absolute;left:0;top:-3px;width:46px;height:46px;border-radius:50%;box-shadow:0 0 0 2px var(--k-f2f2f4);transition:transform 220ms cubic-bezier(.3,1.3,.5,1);pointer-events:none;margin-left:-3px"></i></div></div>`);
@@ -2759,6 +2857,21 @@ function openDispatcher(q){
       const a=H(`<div style="display:flex;gap:8px;margin:2px 0 6px 38px"><button class="ibtn2 sec">${ic('chat')}Открыть чат с ${B(r.who).name==='Луна'?'Луной':B(r.who).name==='Мята'?'Мятой':B(r.who).name==='Искра'?'Искрой':B(r.who).name==='Волна'?'Волной':'Совой'}</button></div>`);add(a);
       $('button',a).onclick=()=>{ov._dismiss();setTimeout(()=>openChat(r.who),150)}}
     busy=false}
+  async function askLive(text){
+    if(log.querySelector('.chips'))log.innerHTML='';
+    add(bubble('me',text));
+    const blob=target&&B(target);
+    let chat=blob?CHATS.find(c=>c.type==='dm'&&c.blob===blob.id):CHATS.find(c=>c.type==='group')||CHATS[0];
+    if(blob&&!chat){const room=await BlobsApi.saveRoom({title:blob.name,kind:'direct',leaderCloses:false,botIds:[blob.id]});await hydrate();refreshRoots();chat=CH(room.id)}
+    if(!chat){add(bubble('disp','Нет чата, куда отправить сообщение.'));return}
+    const who=chat.type==='dm'?chat.blob:(chat.members&&chat.members[0]);
+    const sent=await BlobsApi.send(chat.id,text);
+    if(sent&&sent.replayed&&sent.message){add(bubble(sent.message.authorType==='user'?'me':(sent.message.authorId||'disp'),sent.message.content||''));return}
+    let last=null;
+    await followRun(sent.runId,message=>{last=message;pushBotMessage(chat,message)});
+    add(last?bubble(last.authorId,last.content||''):bubble('disp','Ответ не пришёл.'));
+    refreshRoots();
+  }
   comp.addEventListener('submit',e=>{e.preventDefault();const t=inp.value.trim();if(!t)return;inp.value='';comp.classList.remove('has');ask(t)});
   empty();
   if(q)setTimeout(()=>ask(q),reduce?0:320);
@@ -2815,6 +2928,17 @@ function chatScreen({id,temp=false,flash}){
     return Cap.play(b.name,b.color,steps);
   }
   async function respond(text){
+    if(BlobsApi.session&&!temp){
+      const who=c.type==='dm'?c.blob:(c.members&&c.members[0]);
+      const flow=who?capFlow(who,text):null;
+      const ty=who?typing(who):null;
+      try{
+        const sent=await BlobsApi.send(c.id,text);
+        if(sent&&sent.replayed&&sent.message&&sent.message.authorType!=='user'){ty&&ty.remove();pushBotMessage(c,sent.message,appendRow)}
+        else await followRun(sent.runId,message=>{ty&&ty.remove();pushBotMessage(c,message,appendRow)});
+        refreshRoots();
+      }catch(err){ty&&ty.remove();toast(err.message||'Сервер не ответил')}
+      await flow;return}
     let who=temp?'luna':(c.type==='dm'?c.blob:null);
     if(c.type==='group'){const r=routeQ(text);who=c.members.includes(r.who)?r.who:c.members[Math.floor(Math.random()*c.members.length)];
       const rm={id:nid(),type:'route',blob:who,pending:true};c.msgs.push(rm);const re=appendRow(rm);await wait(window.MFAST?150:900);rm.pending=false;const n=H(rowHTML(c,rm,temp));re.replaceWith(n);anim(n,[{transform:'scale(.9)'},{transform:'none'}],{duration:300,easing:'cubic-bezier(.3,1.5,.5,1)'})}
@@ -2824,7 +2948,7 @@ function chatScreen({id,temp=false,flash}){
     const m={id:nid(),from:temp?'temp':who,text:ans,t:'12:41'};c.msgs.push(m);appendRow(m);if(!temp)refreshRoots();
     await flow}
   comp.addEventListener('submit',e=>{e.preventDefault();const t=inp.value.trim();if(!t)return;inp.value='';comp.classList.remove('has');
-    const m={id:nid(),from:'me',text:t,t:'12:41'};if(reply){m.reply={...reply}}c.msgs.push(m);clearReply();appendRow(m);if(!temp)refreshRoots();respond(t)});
+    const m={id:nid(),from:'me',text:t,t:clock(new Date())};if(reply){m.reply={...reply}}c.msgs.push(m);clearReply();appendRow(m);if(!temp)refreshRoots();respond(t)});
 
   /* ---- selection mode ---- */
   const picked=new Set();
@@ -2841,6 +2965,7 @@ function chatScreen({id,temp=false,flash}){
   const fwdMsgs=ids=>{const list=CHATS.filter(x=>x.id!==c.id);const s=sheet(`<div class="grp">${list.map(x=>`<button class="row tap crow" data-to="${x.id}">${chatAv(x)}<div class="rt"><b>${esc(chatName(x))}</b></div>${ic('chev','ch')}</button>`).join('')}</div>`,{title:ids.length>1?`Переслать ${ids.length} ${plural(ids.length,'сообщение','сообщения','сообщений')}`:'Переслать'});
     $$('[data-to]',s).forEach(r=>r.onclick=()=>{const tc=CH(r.dataset.to);msgsOf(ids).forEach(m=>tc.msgs.push({id:nid(),from:'me',text:m.text,file:m.file,t:'12:41',fwd:name(m)}));s._dismiss();exitSel();refreshRoots();toast(`Переслано в «${chatName(tc)}»`,'fwd')})};
   const delMsgs=async ids=>{const n=ids.length;if(!await confirmDlg({title:n>1?`Удалить ${n} ${plural(n,'сообщение','сообщения','сообщений')}?`:'Удалить сообщение?',text:temp?'':'Сообщение удалится из чата на всех устройствах.',ok:'Удалить'}))return;
+    if(BlobsApi.session&&!temp){try{for(const id of ids){if(/^\d+$/.test(id))await BlobsApi.deleteMessage(id)}}catch(err){toast(err.message||'Сервер не ответил');return}}
     exitSel();const rows=ids.map(id=>$(`.mrow[data-id="${id}"]`,box));ids.forEach(id=>{const i=c.msgs.findIndex(m=>m.id===id);if(i>=0)c.msgs.splice(i,1);const f=FAV.findIndex(x=>x.type==='msg'&&x.chat===c.id&&x.id===id);if(f>=0)FAV.splice(f,1)});
     await flipRemove(rows,box);if(!temp)refreshRoots();toast(n>1?`Удалено: ${n}`:'Сообщение удалено','trash')};
   $('.selb',v).addEventListener('click',e=>{const a=e.target.closest('[data-sel]');if(!a)return;const ids=[...picked];
@@ -3029,7 +3154,7 @@ function filesHtml(groups){
 function blobTasksHtml0(id){
   const list=TASKS.filter(t=>t.blob===id);
   if(!list.length) return `<div class="emp"><b>Нет задач</b><span>Задачи этого блоба появятся здесь.</span></div>`;
-  return `<div class="sh">По расписанию</div><div class="grp">${list.map(t=>`<button class="row tap" data-act="go" data-to="task" data-p='{"id":"${t.id}"}'><span class="ri">${ic('clock')}</span><div class="rt"><b>${esc(t.name)}</b><span>${t.sched} в ${t.time}${t.ok?'':' · '+esc(t.err||t.last)}</span></div>${ic('chev','ch')}</button>`).join('')}</div>`;
+  return `<div class="sh">По расписанию</div><div class="grp">${list.map(t=>`<button class="row tap" data-act="go" data-to="task" data-p='{"id":"${t.id}"}'><span class="ri">${ic('clock')}</span><div class="rt"><b>${esc(t.name)}</b><span>${whenText(t)}${t.ok?'':' · '+esc(t.err||t.last)}</span></div>${ic('chev','ch')}</button>`).join('')}</div>`;
 }
 
 /* ================= DATA (memory like PC data.html: view / edit / delete / add) ================= */
@@ -3158,41 +3283,59 @@ SCREENS.fav=()=>{const v=mkView('fav',`<div class="nav"><div class="bar"><button
 
 /* ================= TASKS (routines) ================= */
 const taskLast=t=>t.ok?`${t.last} · выполнено`:`<span style="color:var(--dg)">${t.last} · не выполнено — ${t.err}</span>`;
+const whenText=t=>t.time?`${t.sched} в ${t.time}`:t.sched;
 SCREENS.tasks=()=>{const v=mkView('tasks',navBar({title:'Задачи',right:`<button class="ibtn" data-act="go" data-to="task-new" aria-label="Новая задача">${ic('plus')}</button>`})+`<div class="body"><div id="tl"></div></div>`);
   v._render=()=>{$('#tl',v).innerHTML=`${ACTIVE.length?`<div class="sh" style="margin-top:6px">Сейчас выполняются</div><div class="grp">${ACTIVE.map(a=>`<div class="task"><div class="tt">${avatar(B(a.blob).color)}<b>${a.name}</b><em>${Math.round(a.p*100)}%</em></div><div class="pbar"><i style="--p:${a.p}"></i></div></div>`).join('')}</div>`:''}
-    <div class="sh">По расписанию</div><div class="grp">${TASKS.map(t=>`<div class="row tap" data-t="${t.id}" style="align-items:flex-start;padding-top:13px;padding-bottom:13px">${avatar(B(t.blob).color).replace('class="mav"','class="mav" style="width:36px;height:36px"')}<div class="rt"><b>${esc(t.name)}</b><span>${t.sched} в ${t.time} · ${B(t.blob).name}</span><span class="sm" style="white-space:normal;margin-top:2px">${taskLast(t)}</span></div>${tgl(t.on,`data-tg="${t.id}" aria-label="Включить задачу"`)}</div>`).join('')}</div>`;
-    $$('[data-tg]',v).forEach(g=>bindToggle(g,on=>{const t=TASKS.find(x=>x.id===g.dataset.tg);t.on=on;toast(on?`«${t.name}» включена`:`«${t.name}» выключена`,'clock');refreshRoots()}));
+    <div class="sh">По расписанию</div><div class="grp">${TASKS.filter(t=>B(t.blob)).map(t=>`<div class="row tap" data-t="${t.id}" style="align-items:flex-start;padding-top:13px;padding-bottom:13px">${avatar(B(t.blob).color).replace('class="mav"','class="mav" style="width:36px;height:36px"')}<div class="rt"><b>${esc(t.name)}</b><span>${whenText(t)} · ${B(t.blob).name}</span><span class="sm" style="white-space:normal;margin-top:2px">${taskLast(t)}</span></div>${tgl(t.on,`data-tg="${t.id}" aria-label="Включить задачу"`)}</div>`).join('')}</div>`;
+    $$('[data-tg]',v).forEach(g=>bindToggle(g,async on=>{const t=TASKS.find(x=>x.id===g.dataset.tg);if(!t)return;const prev=t.on;
+      if(BlobsApi.session){try{await BlobsApi.saveTask(taskBody(t,on));t.on=on}catch(err){g.classList.toggle('on',prev);g.setAttribute('aria-checked',prev);toast(err.message||'Сервер не ответил');return}}
+      else t.on=on;
+      toast(on?`«${t.name}» включена`:`«${t.name}» выключена`,'clock');refreshRoots()}));
     $$('[data-t]',v).forEach(r=>r.onclick=e=>{if(e.target.closest('.tg'))return;push('task',{id:r.dataset.t})})};
   v._render();return v};
 SCREENS.task=({id})=>{const t=TASKS.find(x=>x.id===id);const v=mkView('task',navBar({title:esc(t.name)})+`<div class="body"></div>`);
   const hist=[{w:t.last,ok:t.ok,err:t.err},{w:'Вчера '+t.time,ok:true},{w:'2 дня назад '+t.time,ok:true}];
   v._render=()=>{if(!TASKS.includes(t))return;const b=B(t.blob),p=P(t.pc);
    $('.body',v).innerHTML=`<div class="grp" style="margin-top:6px"><div class="row">${avatar(b.color)}<div class="rt"><b>${b.name}</b><span>${b.role}</span></div></div><div class="row"><div class="rt"><b style="font-weight:500">Включена</b></div>${tgl(t.on,'id="tOn" aria-label="Включена"')}</div></div>
-   <div class="sh">Расписание</div><div class="grp"><div class="row"><div class="rt"><b style="font-weight:500">Повтор</b></div><span class="rv">${t.sched}</span></div><div class="row"><div class="rt"><b style="font-weight:500">Время</b></div><span class="rv">${t.time}</span></div><div class="row"><div class="rt"><b style="font-weight:500">Компьютер</b></div><span class="rv" style="display:flex;align-items:center;gap:6px"><span class="dot ${p&&p.online?'on':''}"></span>${p?p.name:'—'}</span></div></div>
+   <div class="sh">Расписание</div><div class="grp"><div class="row"><div class="rt"><b style="font-weight:500">Повтор</b></div><span class="rv">${whenText(t)}</span></div><div class="row"><div class="rt"><b style="font-weight:500">Компьютер</b></div><span class="rv" style="display:flex;align-items:center;gap:6px"><span class="dot ${p&&p.online?'on':''}"></span>${p?p.name:'—'}</span></div></div>
    <div style="height:16px"></div>${btn('Запустить сейчас','pri','id="tRun"','play')}
    <div class="sh">История запусков</div><div class="grp" id="th">${hist.map(h=>`<div class="row"><span class="ri">${ic(h.ok?'chk':h.run?'refresh':'alert')}</span><div class="rt"><b style="font-weight:500">${h.w}</b><span ${h.ok||h.run?'':'style="color:var(--dg)"'}>${h.run?'выполняется…':h.ok?'выполнено':'не выполнено — '+h.err}</span></div></div>`).join('')}</div>
    <div style="height:22px"></div>${btn('Удалить задачу','dgr','id="tDel"','trash')}`;
-   bindToggle($('#tOn',v),on=>{t.on=on;refreshRoots()});
-   $('#tRun',v).onclick=async()=>{const bt=$('#tRun',v);if(bt._busy)return;setBusy(bt,true);const h={w:'Сейчас',run:true};hist.unshift(h);v._render();setBusy($('#tRun',v),true);
-     Isl.liveSet('task',`${avatar(b.color)}<span>${esc(t.name)}</span><span class="mu">запуск…</span>`);await wait(window.MFAST?300:1800);
+   bindToggle($('#tOn',v),async on=>{const prev=t.on;
+     if(BlobsApi.session){try{await BlobsApi.saveTask(taskBody(t,on));t.on=on}catch(err){const el=$('#tOn',v);if(el){el.classList.toggle('on',prev);el.setAttribute('aria-checked',prev)}toast(err.message||'Сервер не ответил');return}}
+     else t.on=on;refreshRoots()});
+   $('#tRun',v).onclick=()=>{if(BlobsApi.session){toast('Задача запускается по расписанию на сервере.');return}
+     const bt=$('#tRun',v);if(bt._busy)return;setBusy(bt,true);const h={w:'Сейчас',run:true};hist.unshift(h);v._render();setBusy($('#tRun',v),true);
+     Isl.liveSet('task',`${avatar(b.color)}<span>${esc(t.name)}</span><span class="mu">запуск…</span>`);wait(window.MFAST?300:1800).then(()=>{
      const okRun=!!(p&&p.online);h.run=false;h.ok=okRun;h.err='ПК не в сети';t.last='Сейчас';t.ok=okRun;t.err=h.err;v._render();refreshRoots();
-     Isl.liveEnd('task',okRun?`${ic('chk').replace('<svg ','<svg width="18" height="18" ')}<span>${esc(t.name)} — готово</span>`:`${ic('alert').replace('<svg ','<svg width="18" height="18" style="color:#e07a7a" ')}<span>${p?esc(p.name):'ПК'} не в сети</span>`)};
-   $('#tDel',v).onclick=async()=>{if(!await confirmDlg({title:`Удалить «${t.name}»?`,ok:'Удалить'}))return;TASKS.splice(TASKS.indexOf(t),1);pop();refresh();toast('Задача удалена','trash')}};
+     Isl.liveEnd('task',okRun?`${ic('chk').replace('<svg ','<svg width="18" height="18" ')}<span>${esc(t.name)} — готово</span>`:`${ic('alert').replace('<svg ','<svg width="18" height="18" style="color:#e07a7a" ')}<span>${p?esc(p.name):'ПК'} не в сети</span>`)});};
+   $('#tDel',v).onclick=async()=>{if(!await confirmDlg({title:`Удалить «${t.name}»?`,ok:'Удалить'}))return;
+     if(BlobsApi.session){try{await BlobsApi.deleteTask(t.id)}catch(err){toast(err.message||'Сервер не ответил');return}}
+     TASKS.splice(TASKS.indexOf(t),1);pop();refresh();toast('Задача удалена','trash')}};
   v._render();return v};
-SCREENS['task-new']=()=>{const st={blob:'luna',sched:'Ежедневно',pc:'home'};
+SCREENS['task-new']=()=>{const st={blob:BLOBS[0]?BLOBS[0].id:'',sched:'daily',pc:PCS[0]?PCS[0].id:''};
+  const schedLabel={once:'Однократно',daily:'Ежедневно',weekdays:'По будням'};
   const v=mkView('task-new',navBar({title:'Новая задача'})+`<div class="body"><div style="display:grid;gap:16px;padding-top:6px">
    <div class="fld"><div class="lab"><label for="tn">Название</label></div><span class="inp noi"><input id="tn" placeholder="Например, вечерний отчёт"></span></div>
    <div class="fld"><div class="lab"><label for="td">Что сделать</label></div><textarea class="ta" id="td" rows="3" placeholder="Собрать письма за день и прислать сводку"></textarea></div>
    <div class="fld"><div class="lab">Исполнитель</div><div class="chips" id="tb">${BLOBS.map(b=>`<button class="chip ${b.id===st.blob?'on':''}" data-b="${b.id}">${avatar(b.color)}${b.name}</button>`).join('')}</div></div>
-   <div class="fld"><div class="lab">Повтор</div><div class="chips" id="tsch">${['Однократно','Ежедневно','По будням','Еженедельно'].map(s=>`<button class="chip ${s===st.sched?'on':''}" data-s="${s}">${s}</button>`).join('')}</div></div>
+   <div class="fld"><div class="lab">Повтор</div><div class="chips" id="tsch">${Object.entries(schedLabel).map(([s,lab])=>`<button class="chip ${s===st.sched?'on':''}" data-s="${s}">${lab}</button>`).join('')}</div></div>
    <div class="fld"><div class="lab"><label for="tt">Время</label></div><span class="inp noi"><input id="tt" type="time" value="20:00" style="color-scheme:dark"></span></div>
    <div class="fld"><div class="lab">Компьютер</div><div class="pchips" id="tpc">${PCS.map(p=>`<button class="pchip ${p.id===st.pc?'on':''}" data-p="${p.id}"><span class="dot ${p.online?'on':''}"></span>${esc(p.name)}</button>`).join('')}</div></div>
    ${btn('Создать задачу','pri','id="tSave"')}</div></div>`);
   const pick=(box,attr,key)=>$(box,v).addEventListener('click',e=>{const c=e.target.closest(`[data-${attr}]`);if(!c)return;$$(`[data-${attr}]`,$(box,v)).forEach(x=>x.classList.toggle('on',x===c));st[key]=c.dataset[attr]});
   pick('#tb','b','blob');pick('#tsch','s','sched');pick('#tpc','p','pc');
   const n=$('#tn',v),d=$('#td',v),sv=$('#tSave',v);const chk=()=>setDis(sv,!(n.value.trim()&&d.value.trim()));n.addEventListener('input',chk);d.addEventListener('input',chk);chk();
-  sv.onclick=async()=>{if(sv.classList.contains('dis')){shake(sv);(n.value.trim()?d:n).focus();return}setBusy(sv,true);await wait(500);
-    TASKS.unshift({id:'k'+Date.now(),name:n.value.trim(),blob:st.blob,sched:st.sched,time:$('#tt',v).value||'20:00',pc:st.pc,on:true,last:'ещё не запускалась',ok:true});pop();refresh();toast('Задача создана','clock')};
+  sv.onclick=async()=>{if(sv.classList.contains('dis')||sv._busy){shake(sv);(n.value.trim()?d:n).focus();return}
+    if(BlobsApi.session){setBusy(sv,true);try{
+      const time=$('#tt',v).value||'20:00';
+      const schedule={kind:st.sched,times:[time]};
+      if(st.sched==='once')schedule.date=new Date().toISOString().slice(0,10);
+      await BlobsApi.saveTask({id:'',roomId:'',scope:'personal',ownerBotId:st.blob,title:n.value.trim(),description:d.value.trim(),scheduleJson:JSON.stringify(schedule),needsComputer:!!st.pc,deviceId:st.pc||'',enabled:true});
+      await hydrate();pop();refresh();toast('Задача создана','clock');
+    }catch(err){setBusy(sv,false);toast(err.message||'Сервер не ответил')}return}
+    setBusy(sv,true);await wait(500);
+    TASKS.unshift({id:'k'+Date.now(),name:n.value.trim(),blob:st.blob,sched:schedLabel[st.sched]||st.sched,time:$('#tt',v).value||'20:00',pc:st.pc,on:true,last:'ещё не запускалась',ok:true});pop();refresh();toast('Задача создана','clock')};
   return v};
 
 /* ================= SETTINGS ================= */
@@ -3286,7 +3429,7 @@ const EMP_TASK=`<svg viewBox="0 0 52 52" fill="none" stroke="var(--k-8a8a90)" st
 function panelTasksHtml(ids,who){
   const list=TASKS.filter(t=>ids.includes(t.blob));
   if(!list.length) return `<div class="emp">${EMP_TASK}<b>Пока нет задач</b><span>${esc(who)} ${ids.length>1?'заведут':'заведёт'} задачу, когда вы о ней договоритесь в чате.</span></div>`;
-  return `<div class="sh">По расписанию</div><div class="grp">${list.map(t=>{const p=P(t.pc);return `<button class="ptask" data-act="go" data-to="task" data-p='{"id":"${t.id}"}'><span class="td ${t.on?'':''} ${t.ok?'':'bad'}"></span><span style="flex:1;min-width:0"><b>${esc(t.name)}</b><small>${t.sched} в ${t.time} · ${p?esc(p.name):'—'}${ids.length>1&&B(t.blob)?' · '+esc(B(t.blob).name):''}</small>${t.ok?'':`<small class="bad">${esc(t.last)} · ${esc(t.err||'не выполнено')}</small>`}${t.on?'':'<small>Выключена</small>'}</span>${ic('chev','ch')}</button>`}).join('')}</div>`;
+  return `<div class="sh">По расписанию</div><div class="grp">${list.map(t=>{const p=P(t.pc);return `<button class="ptask" data-act="go" data-to="task" data-p='{"id":"${t.id}"}'><span class="td ${t.on?'':''} ${t.ok?'':'bad'}"></span><span style="flex:1;min-width:0"><b>${esc(t.name)}</b><small>${whenText(t)} · ${p?esc(p.name):'—'}${ids.length>1&&B(t.blob)?' · '+esc(B(t.blob).name):''}</small>${t.ok?'':`<small class="bad">${esc(t.last)} · ${esc(t.err||'не выполнено')}</small>`}${t.on?'':'<small>Выключена</small>'}</span>${ic('chev','ch')}</button>`}).join('')}</div>`;
 }
 SCREENS.blob=({id,group,tab='lib'}={})=>{
   const g=group?CH(group):null;const b=g?null:B(id);if(!g&&!b)return mkView('blob',navBar({title:''}));
@@ -3490,7 +3633,8 @@ nodrag(document);
   new MutationObserver(()=>{if(!q)q=requestAnimationFrame(scan)}).observe(document.body,{childList:true,subtree:true});scan();
 })();
 /* ================= boot ================= */
-showAuth();
+BlobsApi.restore();
+if(BlobsApi.session)enterApp();else showAuth();
 window.APP={appBack,applyTheme,setTheme,setFs,setLowfx,R,push,pop,switchTab,openDispatcher,openChat,enterApp,logout,drawerShow,drawerHide,CHATS,FAV,MEM,TASKS,PCS,BLOBS,SERVICES,Isl,Cap,Toast};
 })();
 </script>
