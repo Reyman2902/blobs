@@ -1,4 +1,22 @@
 /* Клиент того же сервера, что и программа на компьютере. */
+function headerFileName(name) {
+  const value = name || 'file';
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charCodeAt(i);
+    if (c < 32 || c > 255) return encodeURIComponent(value);
+  }
+  return value;
+}
+
+function blobFromBase64(data, type) {
+  const mime = String(type || 'application/octet-stream').split(';')[0].trim();
+  const clean = String(data || '').replace(/\s/g, '');
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
 window.BlobsApi = {
   base: 'http://2.27.75.160',
   session: null,
@@ -124,12 +142,72 @@ window.BlobsApi = {
   deleteMessage(id) { return this.json('/v1/messages/' + id, { method: 'DELETE' }); },
   pairStart() { return this.json('/v1/pair/start', { method: 'POST' }); },
 
-  async send(roomId, text) {
-    const clientRequestId = (crypto.randomUUID && crypto.randomUUID().replace(/-/g, '')) || String(Date.now());
-    return this.json('/v1/rooms/' + encodeURIComponent(roomId) + '/send', {
+  async uploadAttachment(roomId, file) {
+    const name = (file && file.name) || 'file';
+    return this.json('/v1/rooms/' + encodeURIComponent(roomId) + '/attachments', {
       method: 'POST',
-      body: JSON.stringify({ text, clientRequestId, tools: [], files: [], userSkills: [] })
+      headers: {
+        'Content-Type': (file && file.type) || 'application/octet-stream',
+        'X-File-Name': headerFileName(name)
+      },
+      body: file
     });
+  },
+
+  async attachmentBlob(id) {
+    const url = this.base + '/v1/attachments/' + encodeURIComponent(id);
+    const headers = {};
+    if (this.session && this.session.sessionToken) headers.Authorization = 'Bearer ' + this.session.sessionToken;
+    const cap = window.Capacitor;
+    const http = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.CapacitorHttp;
+    if (http) {
+      const res = await http.request({ url, method: 'GET', headers, responseType: 'blob' });
+      if (!res || res.status >= 400) {
+        const message = res && res.status === 404 ? 'Файл не найден.' : (res && res.status === 401 ? 'Сессия закончилась. Войдите снова.' : 'Сервер ответил ' + ((res && res.status) || ''));
+        const err = new Error(message);
+        err.status = res && res.status;
+        throw err;
+      }
+      const type = (res.headers && (res.headers['Content-Type'] || res.headers['content-type'])) || 'application/octet-stream';
+      return blobFromBase64(res.data, type);
+    }
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+      const message = res.status === 404 ? 'Файл не найден.' : (res.status === 401 ? 'Сессия закончилась. Войдите снова.' : 'Сервер ответил ' + res.status);
+      const err = new Error(message);
+      err.status = res.status;
+      throw err;
+    }
+    return res.blob();
+  },
+
+  bindAttachment(id, messageId) {
+    return this.json('/v1/attachments/' + encodeURIComponent(id) + '/message', {
+      method: 'PUT',
+      body: JSON.stringify({ messageId: Number(messageId) })
+    });
+  },
+
+  async filePayload(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = '';
+    const step = 0x8000;
+    for (let i = 0; i < bytes.length; i += step) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    return {
+      name: file.name || 'file',
+      mediaType: file.type || 'application/octet-stream',
+      base64: btoa(binary)
+    };
+  },
+
+  async send(roomId, text, files) {
+    const clientRequestId = (crypto.randomUUID && crypto.randomUUID().replace(/-/g, '')) || String(Date.now());
+    const sent = await this.json('/v1/rooms/' + encodeURIComponent(roomId) + '/send', {
+      method: 'POST',
+      body: JSON.stringify({ text, clientRequestId, tools: [], files: files || [], userSkills: [] })
+    });
+    if (sent && sent.clientRequestId == null) sent.clientRequestId = clientRequestId;
+    return sent;
   },
 
   async readRun(runId, onEvent) {
