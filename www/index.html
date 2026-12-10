@@ -1053,6 +1053,14 @@ svg.offscr .bb,svg.offscr .lk,svg.offscr .ee{animation-play-state:paused}
 .cpop{box-shadow:0 0 0 1px var(--k-26262a)}
 .lowfx /* integration connect modal E */
 .cmod{box-shadow:inset 0 0 0 1px var(--k-222225)}
+.upd-banner{position:absolute;z-index:70;left:12px;right:12px;top:calc(var(--top) + 8px);display:flex;gap:10px;align-items:center;padding:12px 8px 12px 14px;border-radius:16px;background:var(--pn);color:var(--tx);box-shadow:0 12px 32px var(--k-00000088), inset 0 0 0 1px var(--bd)}
+.upd-banner[hidden]{display:none}
+.upd-banner .tx{flex:1;min-width:0}
+.upd-banner b{display:block;font-size:calc(14px*var(--fs));font-weight:650}
+.upd-banner span{display:block;color:var(--mu);font-size:calc(13px*var(--fs));margin-top:2px}
+.upd-banner button{height:36px;border:0;border-radius:12px;padding:0 12px;background:var(--k-f2f2f4);color:var(--k-0c0c0d);font-weight:650;flex:none}
+.upd-banner .x{width:36px;padding:0;background:none;color:var(--mu);font-size:22px;line-height:1}
+.lowfx .upd-banner{box-shadow:inset 0 0 0 1px var(--k-2a2a2e)}
 .lowfx .cmod .lt{box-shadow:none}
 .lowfx .authbg i,.lowfx .bb,.lowfx .lk,.lowfx .ee,.lowfx .drops i{animation:none!important}
 .lowfx .view.pushed{border-left:1px solid var(--k-2a2a2e)}
@@ -1066,6 +1074,11 @@ html[data-theme=light]{--dg:#c0434d;--ok:#1d9a4a;--k-00000033:#00000015;--k-0000
 <body>
     <div class="screen" id="screen">
       <div id="views"></div>
+      <div id="updBanner" class="upd-banner" hidden>
+        <div class="tx"><b>Доступна новая версия</b><span id="updBannerText">Обновите приложение.</span></div>
+        <button type="button" id="updBannerGo">Обновить</button>
+        <button type="button" class="x" id="updBannerX" aria-label="Закрыть">×</button>
+      </div>
       <div class="drw-ov" id="drwOv" hidden>
         <div class="drw-dim"></div>
         <aside class="drw" id="drw" role="dialog" aria-modal="true" aria-label="Меню">
@@ -1082,6 +1095,7 @@ html[data-theme=light]{--dg:#c0434d;--ok:#1d9a4a;--k-00000033:#00000015;--k-0000
       <div class="cap-host" id="capHost"></div>
     </div>
 <script src="server.js"></script>
+<script src="update.js"></script>
 <script>
 (()=>{'use strict';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2121,6 +2135,7 @@ const Isl={
 };
 const TICO={chk:'chk',alert:'alert',trash:'trash',pc:'pc',copy:'copy',star:'star',plug:'plug',clock:'clock',lock:'lock',pen:'pen',fwd:'fwd',mask:'mask',pin:'pin',mute:'mute',sound:'sound',archive:'archive',unarch:'unarch',unread:'unread',read:'read',useradd:'useradd'};
 const toast=(text,icon='chk')=>Toast.show(text,{icon:TICO[icon]||'chk',err:icon==='alert'});
+window.toast=toast;
 window.Cap=Cap;window.Toast=Toast;
 
 /* ---------- router ---------- */
@@ -2411,6 +2426,7 @@ const tgl=(on,attrs='')=>`<button type="button" class="tg ${on?'on':''}" role="s
 function bindToggle(el,cb){el.addEventListener('click',e=>{e.stopPropagation();const on=!el.classList.contains('on');el.classList.toggle('on',on);el.setAttribute('aria-checked',on);cb&&cb(on)})}
 const btn=(label,cls='pri',attrs='',icon='')=>`<button class="btn ${cls}" ${attrs}><span class="lbl">${icon?ic(icon):''}${label}</span><span class="spin"><i></i></span></button>`;
 function setBusy(b,on){b.classList.toggle('busy',on);b._busy=on}
+window.setBusy=setBusy;
 function setDis(b,d){b.classList.toggle('dis',d);b.setAttribute('aria-disabled',d)}
 const msgBox=(t,k='err')=>`<div class="msg ${k}">${ic(k==='err'?'alert':'info')}<span>${t}</span></div>`;
 function colSet(col,html,show){const c=col.firstElementChild;if(show&&html!=null){c.innerHTML=html;const m=c.firstElementChild;m&&anim(m,[{opacity:0,transform:'translateY(-6px) scale(.96)'},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.3,1.4,.5,1)'})}col.classList.toggle('open',!!show)}
@@ -3420,8 +3436,10 @@ SCREENS.settings=()=>{const v=mkView('settings',navBar({title:'Настройк�
    <div class="sh">Компьютеры</div><div class="grp"><button class="row tap" data-x="pc"><span class="ri">${ic('pc')}</span><div class="rt"><b style="font-weight:500">Компьютер по умолчанию</b></div><span class="rv">${P(SET.defPc)?P(SET.defPc).name:'—'}</span>${ic('chev','ch')}</button></div>
    <div class="sh">Уведомления</div><div class="grp">${t('notifyBlobs','Ответы блобов','chat')}${t('notifyTasks','Задачи и запуски','clock')}${t('notifyApps','Установка приложений','download')}</div>
    <div class="sh">Чаты</div><div class="grp">${t('tempDefault','Новые чаты — временные','mask')}</div>
+   <div class="sh">Обновление</div><div class="grp"><div class="row"><span class="ri">${ic('download')}</span><div class="rt"><b style="font-weight:500">Текущая версия</b><span id="updCur">…</span></div></div><div class="row"><div class="rt"><b style="font-weight:500" id="updInfoText">Нажмите «Проверить обновление»</b></div></div></div>
+   ${btn('Проверить обновление','sec','id="updCheck"','refresh')}<div id="updInstall"></div>
    <div class="sh">Общие</div><div class="grp"><button class="row tap" data-x="lang"><span class="ri">${ic('globe')}</span><div class="rt"><b style="font-weight:500">Язык</b></div><span class="rv">${SET.lang}</span>${ic('chev','ch')}</button></div>
-   <div style="height:22px"></div>${btn('Выйти из аккаунта','dgr','id="lo"','logout')}<p class="sm" style="text-align:center;color:var(--mu2);margin-top:16px">Blobs для телефона 0.9.2</p>`;
+   <div style="height:22px"></div>${btn('Выйти из аккаунта','dgr','id="lo"','logout')}<p class="sm" id="updFoot" style="text-align:center;color:var(--mu2);margin-top:16px">Blobs для телефона</p>`;
    $$('[data-k]',v).forEach(g=>bindToggle(g,on=>{SET[g.dataset.k]=on;if(g.dataset.k==='lowfx')setLowfx(on)}));
    const pickS=(title,opts,cur,cb)=>{const s=sheet(`<div class="grp">${opts.map(([val,l,sub])=>`<button class="row tap" data-v="${val}"><div class="rt"><b style="font-weight:500">${l}</b>${sub?`<span>${sub}</span>`:''}</div>${val===cur?ic('chk','ch').replace('class="ch"','class="ch" style="color:var(--k-f2f2f4)"'):''}</button>`).join('')}</div>`,{title});$$('[data-v]',s).forEach(r=>r.onclick=()=>{cb(r.dataset.v);s._dismiss();v._render()})};
    $('[data-x="theme"]',v).onclick=()=>pickS('Тема',THEMES.map(([k,l])=>[k,l,k==='system'?'Сейчас: '+(mqLight.matches?'светлая':'тёмная'):'']),themePref(),x=>setTheme(x));
@@ -3433,6 +3451,7 @@ SCREENS.settings=()=>{const v=mkView('settings',navBar({title:'Настройк�
      $('#pws',s).onclick=async()=>{const o=$('#op',s),n=$('#np',s),col=$('.col',s);if(o.value!=='Blobs2026!'){o.closest('.fld').classList.add('err');colSet(col,msgBox('Текущий пароль неверный'),true);shake($('.sheet',s));return}if(n.value.length<8){n.closest('.fld').classList.add('err');colSet(col,msgBox('Новый пароль — минимум 8 символов'),true);return}
        setBusy($('#pws',s),true);await wait(700);s._dismiss();toast('Пароль изменён','lock')}};
    $('#lo',v).onclick=async()=>{if(await confirmDlg({title:'Выйти из аккаунта?',text:'Блобы на компьютерах продолжат работать.',ok:'Выйти'}))logout()}};
+   if(window.BlobsUpdate)BlobsUpdate.bindSettings(v);
   v._render();return v};
 
 /* ================= INTEGRATIONS + APPS (install on the selected PC) ================= */
@@ -3752,6 +3771,7 @@ nodrag(document);
 /* ================= boot ================= */
 BlobsApi.restore();
 if(BlobsApi.session)enterApp();else showAuth();
+if(window.BlobsUpdate)BlobsUpdate.onLaunch();
 window.APP={appBack,applyTheme,setTheme,setFs,setLowfx,R,push,pop,switchTab,openDispatcher,openChat,enterApp,logout,drawerShow,drawerHide,CHATS,FAV,MEM,TASKS,PCS,BLOBS,SERVICES,Isl,Cap,Toast};
 })();
 </script>

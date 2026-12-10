@@ -3,9 +3,11 @@
   "appName": "Blobs",
   "webDir": "www",
   "backgroundColor": "#0c0c0d",
+  "packageClassList": ["AppUpdatePlugin"],
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#0c0c0d"
+    "backgroundColor": "#0c0c0d",
+    "packageClassList": ["AppUpdatePlugin"]
   },
   "android": {
     "backgroundColor": "#0c0c0d"
