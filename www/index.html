@@ -1315,7 +1315,8 @@ function applyReplica(snapshot,devices,account){
   const bots=(snapshot.bots||[]).map(b=>{
     const fact=memory.find(f=>f.ownerId===b.id&&f.key==='характер'&&(f.shortValue||f.value));
     const line=((fact&&(fact.shortValue||fact.value))||b.systemPrompt||'').trim().split('\n')[0];
-    return {id:b.id,name:b.name||'Блоб',color:colorOf(b.id),role:line.slice(0,80)||'Помощник',char:'',tools:[],pc:''};
+    const painted=/blob:c=([0-9A-Fa-f]{6})/.exec(b.avatar||'');
+    return {id:b.id,name:b.name||'Блоб',color:painted?'#'+painted[1].toUpperCase():colorOf(b.id),role:line.slice(0,80)||'Помощник',char:'',tools:[],pc:''};
   });
   BLOBS.splice(0,BLOBS.length,...bots);
   const mine=BlobsApi.device&&BlobsApi.device.deviceId;
@@ -3526,7 +3527,14 @@ SCREENS['blob-new']=()=>{
   const page2=()=>`<div class="bn-page"><div class="bn-lbl">ЦВЕТ</div><div class="bn-row" id="bnSw">${BN_COLORS.map((c,i)=>`<button type="button" class="bn-sw ${i?'':'split'} ${S.color===c?'on':''}" style="background:${c}" data-c="${c}" aria-label="${BN_CNAME[c]}"></button>`).join('')}</div>
     <div class="bn-lbl">ГЛАЗА</div>${optRow('eyes')}<div class="bn-lbl">БРОВИ</div>${optRow('brow')}<div class="bn-lbl">РОТ</div>${optRow('mouth')}<div class="bn-lbl">ДЕТАЛИ</div>${optRow('acc')}</div>`;
   const render=()=>{body.innerHTML=[page0,page1,page2][S.step]();chrome();bind()};
-  const startGen=()=>{S.phase='gen';S.ok=false;render();clearTimeout(S.timer);S.timer=setTimeout(()=>{S.vers.push(ccBuild(S.prompt,S._fixes||[],S.seed++));S._fixes=null;S.vi=S.vers.length-1;S.phase='res';render()},reduce?200:1400)};
+  const startGen=async()=>{S.phase='gen';S.ok=false;render();clearTimeout(S.timer);
+    if(!BlobsApi.session){S.timer=setTimeout(()=>{S.vers.push(ccBuild(S.prompt,S._fixes||[],S.seed++));S._fixes=null;S.vi=S.vers.length-1;S.phase='res';render()},reduce?200:1400);return}
+    try{
+      const draft=await BlobsApi.draftCharacter({prompt:S.prompt,previous:S.vers.length?cur().text:'',fixes:S._fixes||[]});
+      S.vers.push({fixes:(S._fixes||[]).slice(),text:(draft.text||'').trim()});
+      S._fixes=null;S.vi=S.vers.length-1;S.phase='res';
+    }catch(err){S.phase=S.vers.length?'res':'input';toast(err.message||'Сервер не ответил')}
+    render()};
   function bind(){
     const ta=$('#bnP',body);if(ta){ta.addEventListener('input',()=>{S.prompt=ta.value;$('#bnGen',body).classList.toggle('dis',!S.prompt.trim())})}
     const tp=$('#bnTpl',body);if(tp)tp.addEventListener('click',e=>{const c=e.target.closest('[data-tpl]');if(!c)return;S.prompt=CC_TPL[c.dataset.tpl];ta.value=S.prompt;$('#bnGen',body).classList.remove('dis')});
@@ -3553,7 +3561,20 @@ SCREENS['blob-new']=()=>{
     if(S.step<2){goStep(S.step+1);return}
     if(!S.name.trim()){shake(nm);nm.focus();toast('Придумайте блобу имя','alert');return}
     clearTimeout(S.timer);
-    const id='b'+Date.now(),ch=cur().text,name=S.name.trim();
+    const ch=cur().text,name=S.name.trim();
+    if(BlobsApi.session){
+      if(nx._busy)return;setBusy(nx,true);
+      try{
+        const acc=(S.look.acc||[]).map(a=>a==='mu'?'mustache':a==='fr'?'freckles':a).join('.');
+        const avatarCode='blob:c='+S.color.replace('#','')+';e='+S.look.eyes+';b='+S.look.brow+';m='+S.look.mouth+';a='+acc;
+        const saved=await BlobsApi.saveBot({name,avatar:avatarCode,systemPrompt:ch,allowedTools:[...(S.tools.pc?['computer']:[]),...(S.tools.net?['web_work']:[])]});
+        const room=await BlobsApi.saveRoom({title:name,kind:'direct',leaderCloses:false,botIds:[saved.id]});
+        await hydrate();refresh();
+        Isl.show(`${avatar(S.color,'mav',S.look)}<span>${esc(name)} готов к работе</span>`,2000);
+        await wait(reduce?20:300);replaceTop('chat',{id:room.id});
+      }catch(err){setBusy(nx,false);toast(err.message||'Сервер не ответил')}
+      return}
+    const id='b'+Date.now();
     const tools=[...(S.tools.pc?['files','term','ctrl']:[]),...(S.tools.net?['browser']:[])];
     const role=ccClip(ch.replace(/^Ты\s+—?\s*/,'').split('.')[0],48);
     const nb={id,name,color:S.color,role:role.charAt(0).toUpperCase()+role.slice(1),char:ch,tools,pc:SET.defPc||'home',look:JSON.parse(JSON.stringify(S.look)),perms:{pc:S.tools.pc,net:S.tools.net}};
