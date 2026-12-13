@@ -1,6 +1,6 @@
 /* Проверка и установка версии телефона. Каталог версий отдаёт сервер. */
 window.BlobsUpdate = {
-  fallbackVersion: '1.0',
+  fallbackVersion: '1.1.23',
   offer: null,
   bannerClosed: false,
   checking: false,
@@ -42,6 +42,50 @@ window.BlobsUpdate = {
     return info;
   },
 
+  paintBar(root, ratio, indeterminate) {
+    if (!root) return;
+    root.hidden = false;
+    const track = root.querySelector('.pbar');
+    const fill = root.querySelector('i');
+    if (track) track.classList.toggle('ind', !!indeterminate);
+    if (fill) fill.style.setProperty('--p', indeterminate ? '0' : String(ratio));
+  },
+
+  setProgress(loaded, total, done) {
+    const known = total > 0;
+    const ratio = known ? Math.max(0, Math.min(1, loaded / total)) : 0;
+    const label = done ? 'Подтвердите установку' : (known ? 'Скачивание ' + Math.round(ratio * 100) + '%' : 'Скачивание…');
+    const banner = document.getElementById('updBanner');
+    const bannerText = document.getElementById('updBannerText');
+    if (banner) banner.hidden = false;
+    if (bannerText) bannerText.textContent = label;
+    this.paintBar(document.getElementById('updBannerBar'), ratio, !known && !done);
+    const slot = document.getElementById('updInstall');
+    if (slot) {
+      let bar = slot.querySelector('.upd-slot');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'upd-slot';
+        bar.innerHTML = '<div class="pbar"><i></i></div>';
+        slot.appendChild(bar);
+      }
+      this.paintBar(bar, ratio, !known && !done);
+    }
+    const info = document.getElementById('updInfoText');
+    if (info && this.platform()) info.textContent = label;
+    const go = document.getElementById('updBannerGo');
+    if (go) go.disabled = !done;
+  },
+
+  clearProgress() {
+    const bannerBar = document.getElementById('updBannerBar');
+    if (bannerBar) bannerBar.hidden = true;
+    const extra = document.querySelector('#updInstall .upd-slot');
+    if (extra) extra.remove();
+    const go = document.getElementById('updBannerGo');
+    if (go) go.disabled = false;
+  },
+
   async install(release) {
     if (!release || !release.url) throw new Error('Пакет обновления не найден.');
     const cap = window.Capacitor;
@@ -49,7 +93,16 @@ window.BlobsUpdate = {
       const plugin = this._plugin || (this._plugin = cap.registerPlugin('AppUpdate'));
       const platform = this.platform();
       if (platform === 'android') {
-        await plugin.install({ url: release.url, sha256: release.sha256 || '' });
+        const listener = await plugin.addListener('progress', event => {
+          this.setProgress(Number(event.loaded) || 0, Number(event.total) || 0, false);
+        });
+        try {
+          this.setProgress(0, 0, false);
+          await plugin.install({ url: release.url, sha256: release.sha256 || '' });
+          this.setProgress(1, 1, true);
+        } finally {
+          listener.remove();
+        }
         return;
       }
       await plugin.install({ url: release.installUrl || release.url });
@@ -133,7 +186,9 @@ window.BlobsUpdate = {
     try {
       await this.install(release);
     } catch (err) {
+      this.clearProgress();
       if (window.toast) window.toast(err.message || 'Не удалось обновить', 'alert');
+    } finally {
       if (button && window.setBusy) window.setBusy(button, false);
     }
   }
