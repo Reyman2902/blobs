@@ -1,6 +1,6 @@
 /* Проверка и установка версии телефона. Каталог версий отдаёт сервер. */
 window.BlobsUpdate = {
-  fallbackVersion: '1.1.23',
+  fallbackVersion: '1.1.24',
   offer: null,
   bannerClosed: false,
   checking: false,

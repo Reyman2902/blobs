@@ -9,9 +9,12 @@ const BlobArt = (() => {
   const MIRROR_EYES = new Set(["lashes", "lashhappy"]);
   const BROWS = ["none", "neutral", "up", "angry", "worried"];
   const MOUTHS = ["none", "smile", "o", "calm", "sad", "toothy", "tongue", "cat", "laugh", "wavy"];
-  const HEAD_ACC = ["bow", "crown", "sprout"];
-  const FACE_ACC = ["mustache", "freckles", "glasses"];
-  const ACCESSORIES = [...FACE_ACC, ...HEAD_ACC];
+  const HEAD_ACC = ["bow", "crown", "sprout", "halo"];
+  const FACE_ACC = ["mustache", "freckles", "glasses", "blush", "bowtie"];
+  const EXCLUSIVE_ACC = [...HEAD_ACC, "horns"];
+  const ACCESSORIES = ["mustache", "freckles", "glasses", "bow", "crown", "sprout", "halo", "blush", "bowtie", "horns"];
+  const SKINS = ["smooth", "fluffy", "matte", "jelly"];
+  const SKIN_LABEL = { smooth: "Гладкая", fluffy: "Пушистая", matte: "Матовая", jelly: "Желе" };
   const POSES = ["normal", "curious", "confident", "shy", "dreamy", "lively", "rest"];
 
   const SHAPE = "M184.1 80.4C186.1 85.3 188.4 90.8 188.9 96.1C189.4 101.4 189.2 107.4 187.1 112.1C185.0 116.8 180.8 121.4 176.2 124.4C171.6 127.4 164.7 128.8 159.3 130.2C153.9 131.5 148.4 131.8 143.7 132.5C139.1 133.3 135.3 134.1 131.4 134.8C127.5 135.5 124.0 136.2 120.5 136.7C116.9 137.1 113.5 137.4 110.1 137.7C106.7 137.9 103.4 138.1 100.0 138.2C96.6 138.3 93.3 138.3 89.8 138.2C86.3 138.2 82.9 138.1 79.1 137.9C75.4 137.7 71.5 137.5 67.3 137.1C63.1 136.6 58.8 136.1 53.9 135.4C49.1 134.6 43.5 134.0 38.1 132.3C32.8 130.7 26.4 128.8 22.0 125.5C17.7 122.1 13.9 117.3 12.1 112.4C10.4 107.5 10.6 101.4 11.4 96.1C12.2 90.7 14.6 85.2 16.8 80.4C19.0 75.6 22.1 71.2 24.7 67.1C27.3 63.0 30.0 59.4 32.4 55.8C34.9 52.2 37.1 48.8 39.4 45.4C41.8 42.1 44.0 38.7 46.6 35.6C49.2 32.5 52.0 29.5 55.1 26.9C58.1 24.2 61.5 21.8 65.0 19.7C68.4 17.6 72.2 15.9 76.0 14.4C79.8 13.0 83.8 11.9 87.8 11.1C91.8 10.4 95.9 10.0 100.0 10.0C104.1 9.9 108.2 10.1 112.3 10.7C116.4 11.3 120.5 12.2 124.4 13.5C128.3 14.8 132.2 16.5 135.8 18.4C139.5 20.4 143.0 22.7 146.2 25.3C149.5 27.9 152.6 30.8 155.4 33.9C158.3 37.0 160.8 40.4 163.3 43.9C165.7 47.4 167.7 51.1 170.0 55.0C172.2 58.8 174.4 62.7 176.7 66.9C179.1 71.1 182.0 75.6 184.1 80.4Z";
@@ -43,10 +46,13 @@ const BlobArt = (() => {
     wavy: '<path d="M-9 15Q-6 11 -3 15T3 15T9 15" stroke="#000" stroke-width="2.8" fill="none" stroke-linecap="round"/>'
   };
   const GLASSES = '<g fill="#fff" fill-opacity=".14" stroke="#000" stroke-width="2.4"><circle cx="-15" cy="0" r="10.5"/><circle cx="15" cy="0" r="10.5"/></g><path d="M-4.6-1.5Q0-4.5 4.6-1.5M-25.5-2L-30-4M25.5-2L30-4" stroke="#000" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+  const BLUSH = '<g fill="#ff7a95" opacity=".62"><ellipse cx="-27" cy="9" rx="6.2" ry="3.6"/><ellipse cx="27" cy="9" rx="6.2" ry="3.6"/></g>';
+  const BOWTIE = '<g transform="translate(0 31)"><path d="M-1.5 0L-13-6.5Q-15.5 0-13 6.5Z" fill="#1d1d1f" stroke="#1d1d1f" stroke-width="1.6" stroke-linejoin="round"/><path d="M1.5 0L13-6.5Q15.5 0 13 6.5Z" fill="#1d1d1f" stroke="#1d1d1f" stroke-width="1.6" stroke-linejoin="round"/><rect x="-3.2" y="-3.4" width="6.4" height="6.8" rx="2" fill="#2c2c31" stroke="#1d1d1f" stroke-width="1.4"/><path d="M-11-3.2L-4.5-.6M11-3.2L4.5-.6" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".45"/></g>';
   const HEAD = {
     bow: '<g transform="translate(17 0) rotate(14)"><path d="M0-4L-17-14Q-21-4-17 6Z" fill="#ff5a7a" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M0-4L17-14Q21-4 17 6Z" fill="#ff5a7a" stroke="#000" stroke-width="2" stroke-linejoin="round"/><circle cx="0" cy="-4" r="4.6" fill="#e0405f" stroke="#000" stroke-width="2"/></g>',
     crown: '<path d="M-28 6L-33-24L-15-9L0-31L15-9L33-24L28 6Z" fill="#FFD60A" stroke="#1d1d1f" stroke-width="2.2" stroke-linejoin="round"/><circle cx="0" cy="-5" r="2.8" fill="#000"/>',
-    sprout: '<path d="M0 4C0-6-1-14 2-24" stroke="#1d1d1f" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M2-24C-4-33-18-32-22-24C-14-20-4-20 2-24Z" fill="#34c759" stroke="#1d1d1f" stroke-width="2" stroke-linejoin="round"/>'
+    sprout: '<path d="M0 4C0-6-1-14 2-24" stroke="#1d1d1f" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M2-24C-4-33-18-32-22-24C-14-20-4-20 2-24Z" fill="#34c759" stroke="#1d1d1f" stroke-width="2" stroke-linejoin="round"/>',
+    halo: '<g transform="translate(0 -20)"><ellipse rx="24" ry="7" fill="none" stroke="#1d1d1f" stroke-width="6.4"/><ellipse rx="24" ry="7" fill="none" stroke="#FFD60A" stroke-width="3.6"/></g>'
   };
   const BROW = { none: "", neutral: "M-6 0L6 0", up: "M-6 1Q0-4 6 1", angry: "M-6-3L6 4", worried: "M-6 4L6-3" };
   const MOUTH = MOUTH_PATH;
@@ -61,6 +67,7 @@ const BlobArt = (() => {
       brow: pick(BROWS, config?.brow, "none"),
       mouth: pick(MOUTHS, config?.mouth, "none"),
       pose: pick(POSES, config?.pose, "normal"),
+      skin: pick(SKINS, config?.skin, "smooth"),
       acc: ACCESSORIES.filter((name) => config?.acc?.includes(name))
     };
   }
@@ -80,6 +87,7 @@ const BlobArt = (() => {
       brow: fields.b,
       mouth: fields.m,
       pose: fields.p,
+      skin: fields.s,
       acc: (fields.a || "").split(".").filter(Boolean)
     });
   }
@@ -87,7 +95,8 @@ const BlobArt = (() => {
   function encode(config) {
     const value = normalize(config);
     const pose = value.pose !== "normal" ? `;p=${value.pose}` : "";
-    return `blob:c=${value.color.slice(1)};e=${value.eyes};b=${value.brow};m=${value.mouth};a=${value.acc.join(".")}${pose}`;
+    const skin = value.skin !== "smooth" ? `;s=${value.skin}` : "";
+    return `blob:c=${value.color.slice(1)};e=${value.eyes};b=${value.brow};m=${value.mouth};a=${value.acc.join(".")}${pose}${skin}`;
   }
 
   /** Starting point for the editor: custom blobs as is, the old blob:1..8 pictures by their color. */
@@ -130,16 +139,18 @@ const BlobArt = (() => {
 
   function faceMarkup(value) {
     const ink = isThemeYin(value.color) && uiIsLight() ? "#FFFFFF" : "#000000";
+    const blush = value.acc.includes("blush") ? BLUSH : "";
     const freckles = value.acc.includes("freckles") ? `<g fill="#e8907a" opacity=".6">${FRECKLES}</g>` : "";
     const glasses = value.acc.includes("glasses") ? GLASSES.replace(/#000/g, ink) : "";
     const mouth = mouthMarkup(value.mouth, ink);
     const mustache = value.acc.includes("mustache")
       ? `<path fill="${ink === "#FFFFFF" ? "#F4F4F4" : "#1d1d1f"}" d="${MUSTACHE}"/>`
       : "";
+    const bowtie = value.acc.includes("bowtie") ? BOWTIE : "";
     const head = HEAD_ACC.find((id) => value.acc.includes(id));
     // Head-worn items sit on the top of the body like in the live engine: apex y=10, +1.5 contact, +9 item origin, face at y=73.
     const headPart = head ? `<g transform="translate(0 -52.5)">${HEAD[head]}</g>` : "";
-    return browsMarkup(value.brow, ink) + eyesMarkup(value.eyes, ink) + glasses + freckles + mouth + mustache + headPart;
+    return blush + browsMarkup(value.brow, ink) + eyesMarkup(value.eyes, ink) + glasses + freckles + mouth + mustache + bowtie + headPart;
   }
 
   /**
@@ -245,6 +256,72 @@ const BlobArt = (() => {
   }
 
   const urlCache = new Map();
+  const iconCache = new Map();
+  const ICON_PX = 256;
+
+  /** Cached portrait that uses the live blob's rest pose, shading and face. List and chat icons share one image per look. */
+  function iconUrl(config) {
+    const value = normalize(config);
+    const key = `${encode(value)}|${uiIsLight() ? "L" : "D"}`;
+    if (iconCache.has(key)) return iconCache.get(key);
+    if (!engineReady() || typeof BlobEngine.restLayout !== "function" || typeof BlobEngine.bodyUrl !== "function") {
+      return dataUrl(value);
+    }
+    const lay = BlobEngine.restLayout(ICON_PX);
+    const body = BlobEngine.bodyUrl(engineColor(value), ICON_PX, value.skin);
+    const head = HEAD_ACC.find((id) => value.acc.includes(id));
+    const headSvg = head
+      ? `<g transform="translate(${lay.headX.toFixed(2)} ${lay.headY.toFixed(2)}) scale(${lay.S.toFixed(4)})">${HEAD[head]}</g>`
+      : "";
+    const face = `<g transform="translate(${lay.faceX.toFixed(2)} ${lay.faceY.toFixed(2)}) scale(${lay.K.toFixed(4)})">${faceMarkup(value)}</g>`;
+    const picture = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ICON_PX} ${ICON_PX}">`
+      + `<image href="${body}" width="${ICON_PX}" height="${ICON_PX}"/>${face}${headSvg}</svg>`;
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(picture)}`;
+    iconCache.set(key, url);
+    return url;
+  }
+
+  function iconGroupUrl(configs) {
+    const all = (configs || []).filter(Boolean).map((config) => normalize(config));
+    const key = `${all.map((config) => encode(config)).join("~")}|${uiIsLight() ? "L" : "D"}|${all.length}`;
+    if (iconCache.has(key)) return iconCache.get(key);
+    if (!engineReady() || typeof BlobEngine.restLayout !== "function") {
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(groupSvg(all))}`;
+    }
+    const more = all.length > 4;
+    const list = more ? all.slice(0, 3) : all.slice(0, 4);
+    const layout = more
+      ? [GROUP_CLUSTER.backLeft, GROUP_CLUSTER.frontLeft, GROUP_CLUSTER.frontRight]
+      : (GROUP_LAYOUT[Math.max(2, list.length)] || GROUP_LAYOUT[3]);
+    const lay = BlobEngine.restLayout(ICON_PX);
+    const scale = 240 / ICON_PX;
+    const parts = list.map((config, index) => {
+      const place = layout[index];
+      const sx = (place.flip ? -1 : 1) * place.s * scale;
+      const sy = place.s * scale;
+      const body = BlobEngine.bodyUrl(engineColor(config), ICON_PX, config.skin);
+      const head = HEAD_ACC.find((id) => config.acc.includes(id));
+      const headSvg = head
+        ? `<g transform="translate(${lay.headX.toFixed(2)} ${lay.headY.toFixed(2)}) scale(${lay.S.toFixed(4)})">${HEAD[head]}</g>`
+        : "";
+      return `<g transform="translate(${place.x} ${place.y}) scale(${sx} ${sy})"><g transform="translate(${(-lay.shapeX).toFixed(2)} ${(-lay.shapeY).toFixed(2)})">`
+        + `<image href="${body}" width="${ICON_PX}" height="${ICON_PX}"/>`
+        + `<g transform="translate(${lay.faceX.toFixed(2)} ${lay.faceY.toFixed(2)}) scale(${lay.K.toFixed(4)})">${faceMarkup(config)}</g>`
+        + `${headSvg}</g></g>`;
+    }).join("");
+    let extra = "";
+    if (more) {
+      const count = all.length - 3;
+      const place = GROUP_CLUSTER.backRight;
+      const ink = uiIsLight() ? "#6e6e73" : "#9a9aa0";
+      extra = `<text x="${place.x}" y="${place.y}" text-anchor="middle" dominant-baseline="central" fill="${ink}" font-family="Segoe UI, system-ui, sans-serif" font-size="${count >= 10 ? 14 : 17}" font-weight="600">+${count}</text>`;
+    }
+    const picture = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${parts}${extra}</svg>`;
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(picture)}`;
+    iconCache.set(key, url);
+    return url;
+  }
+
   function dataUrl(config) {
     const key = `${encode(config)}|${uiIsLight() ? "L" : "D"}`;
     if (!urlCache.has(key)) {
@@ -255,6 +332,7 @@ const BlobArt = (() => {
 
   function onThemeChange() {
     urlCache.clear();
+    iconCache.clear();
     document.querySelectorAll(".blob-engine").forEach((node) => {
       const bag = liveBag.get(node);
       if (!bag) return;
@@ -272,6 +350,15 @@ const BlobArt = (() => {
   const MOODS = ["think", "search", "read", "files", "write", "code", "dl", "send", "listen", "speak", "done", "err", "ask", "idle"];
   const liveBag = new WeakMap();
   const engineReady = () => typeof BlobEngine !== "undefined" && BlobEngine.Blob;
+
+  function hornsDark(hex) {
+    const c = String(hex || "").replace("#", "");
+    if (c.length !== 6) return false;
+    const r = parseInt(c.slice(0, 2), 16);
+    const g = parseInt(c.slice(2, 4), 16);
+    const b = parseInt(c.slice(4, 6), 16);
+    return r > 150 && r - g > 70 && r - b > 50;
+  }
 
   function engineColor(config) {
     const value = normalize(config);
@@ -340,6 +427,7 @@ const BlobArt = (() => {
     head.innerHTML = HEAD_ACC.map((k) => `<g id="${k}" class="acc">${HEAD[k]}</g>`).join("");
     const face = mk("svg", "face", "-50 -40 100 80");
     face.innerHTML = `<g id="face"><g id="look">
+      <g id="blush" class="acc">${BLUSH}</g>
       <g id="brows" stroke="#000" stroke-width="2.6" fill="none" stroke-linecap="round"></g>
       <g class="eye" id="eyeL" transform="translate(-15 0)"></g>
       <g class="eye" id="eyeR" transform="translate(15 0)"></g>
@@ -348,6 +436,7 @@ const BlobArt = (() => {
       <path id="mouth" d="" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
       <g id="mouthX"></g>
       <path id="mustache" class="acc" fill="#1d1d1f" d="${MUSTACHE}"/>
+      <g id="bowtie" class="acc">${BOWTIE}</g>
     </g></g>`;
     return { face, head };
   }
@@ -359,8 +448,10 @@ const BlobArt = (() => {
     liveBag.delete(el);
   }
 
-  function spawnEngine(stage, config, { mode = "pc", lowPower = false, follow = true } = {}) {
+  function spawnEngine(stage, config, { mode = "pc", lowPower = false, follow = true, interactive = true } = {}) {
     const { face, head } = liveFaceNodes();
+    face.style.visibility = "hidden";
+    head.style.visibility = "hidden";
     const wrap = document.createElement("div");
     wrap.className = "bl-wrap";
     const canvas = document.createElement("canvas");
@@ -373,11 +464,15 @@ const BlobArt = (() => {
       color: engineColor(value),
       mode,
       lowPower,
+      interactive,
       bubbleSide: mode === "phone" ? "top" : undefined
     });
     blob.setPose(value.pose || "normal");
+    blob.setSkin?.(value.skin);
+    if (value.acc.includes("horns") && BlobEngine.hornSprite) blob.setHorns(BlobEngine.hornSprite(hornsDark(engineColor(value))));
     if (headPick) blob.setHead(true);
     if (!follow) blob.state = null;
+    blob.settle?.();
     return blob;
   }
 
@@ -400,7 +495,8 @@ const BlobArt = (() => {
     const instance = spawnEngine(stage, config, {
       mode,
       follow,
-      lowPower: lowPower ?? !!tiny
+      lowPower: lowPower ?? !!tiny,
+      interactive: el.tagName !== "BUTTON" && !el.closest("button")
     });
     const norm = normalize(config);
     liveBag.set(el, { instance, config: norm });
@@ -510,7 +606,11 @@ const BlobArt = (() => {
     glasses: () => `<g transform="translate(0 -6)">${GHOST}<g transform="scale(.667)">${GLASSES}</g></g>`,
     bow: () => `<g transform="translate(0 6)"><path d="M-20 12Q-20-2 0-2Q20-2 20 12Z" fill="#000" opacity=".13"/><g transform="scale(.4)">${HEAD.bow}</g></g>`,
     crown: () => `<g transform="translate(0 6)"><path d="M-20 12Q-20-2 0-2Q20-2 20 12Z" fill="#000" opacity=".13"/><g transform="scale(.4)">${HEAD.crown}</g></g>`,
-    sprout: () => `<g transform="translate(0 6)"><path d="M-20 12Q-20-2 0-2Q20-2 20 12Z" fill="#000" opacity=".13"/><g transform="scale(.4)">${HEAD.sprout}</g></g>`
+    sprout: () => `<g transform="translate(0 6)"><path d="M-20 12Q-20-2 0-2Q20-2 20 12Z" fill="#000" opacity=".13"/><g transform="scale(.4)">${HEAD.sprout}</g></g>`,
+    halo: () => `<g transform="translate(0 6)"><path d="M-20 12Q-20-2 0-2Q20-2 20 12Z" fill="#000" opacity=".13"/><g transform="translate(0 -2) scale(.4)">${HEAD.halo}</g></g>`,
+    blush: () => `<g transform="translate(0 -5)">${GHOST}<g transform="scale(.66)">${BLUSH}</g></g>`,
+    bowtie: () => `<g transform="translate(0 -9)">${GHOST}<g transform="scale(.62)">${BOWTIE}</g></g>`,
+    horns: () => `<g transform="translate(0 8)"><path d="M-20 12Q-20-2 0-2Q20-2 20 12Z" fill="#000" opacity=".13"/><g transform="translate(0 -1) scale(.31)"><path d="M-8 10C-10-2-6-12 0-14C6-12 10-2 8 10" fill="#ED231D"/><path d="M8 10C10-2 6-12 0-14C-6-12-10-2-8 10" fill="#ED231D"/></g></g>`
   };
   const chipSvg = (inner) => `<svg viewBox="-23 -17 46 34"><rect class="be-chip-face" x="-23" y="-17" width="46" height="34" rx="10" fill="var(--be-chip-face, #f3f3f3)"/>${inner.replace(/ class="blinker"/g, "")}</svg>`;
   const GROUPS = { eyes: EYES, brow: BROWS, mouth: MOUTHS };
@@ -552,6 +652,19 @@ const BlobArt = (() => {
       }
     }
 
+    const skinBox = dialog.querySelector("#blob-skins");
+    if (skinBox) {
+      for (const name of SKINS) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.v = name;
+        button.className = "be-skin";
+        button.textContent = SKIN_LABEL[name];
+        button.addEventListener("click", () => update({ skin: name }));
+        skinBox.append(button);
+      }
+    }
+
     const accBox = dialog.querySelector(".be-chips[data-g='acc']");
     for (const name of ACCESSORIES) {
       const button = document.createElement("button");
@@ -563,7 +676,7 @@ const BlobArt = (() => {
         const on = acc.includes(name);
         if (on) acc = acc.filter((item) => item !== name);
         else {
-          if (HEAD_ACC.includes(name)) acc = acc.filter((item) => !HEAD_ACC.includes(item));
+          if (EXCLUSIVE_ACC.includes(name)) acc = acc.filter((item) => !EXCLUSIVE_ACC.includes(item));
           acc.push(name);
         }
         update({ acc });
@@ -576,11 +689,16 @@ const BlobArt = (() => {
     }
 
     function paint() {
-      mount(stage, state.value, { key: "blob-editor", follow: true, mode: "pc", lowPower: false });
-      const bag = liveBag.get(stage);
+      let bag = liveBag.get(stage);
+      if (!bag?.instance || !stage.querySelector(".face")) {
+        mount(stage, state.value, { key: "blob-editor", follow: true, mode: "pc", lowPower: false });
+        bag = liveBag.get(stage);
+      }
       if (bag?.instance) {
         bag.config = state.value;
         bag.instance.setColor(engineColor(state.value));
+        bag.instance.setSkin?.(state.value.skin);
+        bag.instance.setHorns?.(state.value.acc.includes("horns") && BlobEngine.hornSprite ? BlobEngine.hornSprite(hornsDark(engineColor(state.value))) : null);
         const face = stage.querySelector(".face");
         const head = stage.querySelector(".head");
         const headPick = face ? paintLiveFace(state.value, face, head) : false;
@@ -597,6 +715,11 @@ const BlobArt = (() => {
       }
       for (const button of accBox.querySelectorAll("button")) {
         button.classList.toggle("on", state.value.acc.includes(button.dataset.v));
+      }
+      if (skinBox) {
+        for (const button of skinBox.querySelectorAll("button")) {
+          button.classList.toggle("on", button.dataset.v === state.value.skin);
+        }
       }
       if (saveBtn) saveBtn.disabled = !dirty();
     }
@@ -690,7 +813,7 @@ const BlobArt = (() => {
   }
 
   return {
-    parse, encode, fromAvatar, normalize, svg, groupSvg, dataUrl, mount, mountGroup, animate, setMood, openEditor,
+    parse, encode, fromAvatar, normalize, svg, groupSvg, dataUrl, iconUrl, iconGroupUrl, mount, mountGroup, animate, setMood, openEditor,
     newBlobSvg, newGroupSvg, moreSvg, onThemeChange, yinHex, uiIsLight,
     COLORS, EYES, BROWS, MOUTHS, ACCESSORIES, POSES, HEAD_ACC, chipPreview, isThemeYin,
     phoneStateKey: (key) => ({ think: "think", search: "web", eye: "screen", write: "write", click: "act", download: "dl", done: "done", error: "err", listen: "listen", speak: "speak" })[key] || "think"

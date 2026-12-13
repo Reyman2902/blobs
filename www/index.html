@@ -1171,8 +1171,8 @@ html[data-theme=light]{--dg:#c0434d;--ok:#1d9a4a;--k-00000033:#00000015;--k-0000
 <script src="server.js"></script>
 <script src="mobile-markdown.js"></script>
 <script src="update.js"></script>
-<script src="blob-engine.js?v=7"></script>
-<script src="blob.js?v=7"></script>
+<script src="blob-engine.js?v=8"></script>
+<script src="blob.js?v=8"></script>
 <script>
 (()=>{'use strict';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1421,13 +1421,13 @@ function lookFromAvatar(avatar){
   src.slice(5).split(';').forEach(p=>{const i=p.indexOf('=');if(i>0)part[p.slice(0,i)]=p.slice(i+1)});
   if(!part.c)return null;
   const acc=(part.a||'').split('.').filter(Boolean).map(a=>a==='mustache'?'mu':a==='freckles'?'fr':a);
-  return {color:'#'+part.c.toUpperCase(),look:{eyes:part.e||'oval',brow:part.b||'none',mouth:part.m||'none',acc}};
+  return {color:'#'+part.c.toUpperCase(),look:{eyes:part.e||'oval',brow:part.b||'none',mouth:part.m||'none',acc,skin:part.s||'smooth'}};
 }
 function botBlobConfig(color,look,pose){
   const hex=String(color||'#FFFFFF').replace('#','').toUpperCase();
   if(look){
     const acc=(look.acc||[]).map(a=>a==='mu'?'mustache':a==='fr'?'freckles':a);
-    return BlobArt.normalize({color:'#'+hex,eyes:look.eyes||'oval',brow:look.brow||'none',mouth:look.mouth||'none',acc,pose:pose||'normal'});
+    return BlobArt.normalize({color:'#'+hex,eyes:look.eyes||'oval',brow:look.brow||'none',mouth:look.mouth||'none',acc,skin:look.skin||'smooth',pose:pose||'normal'});
   }
   return BlobArt.normalize({color:'#'+hex,pose:pose||'normal'});
 }
@@ -4203,22 +4203,27 @@ const FGL='<g fill="#fff" fill-opacity=".14" stroke="#000" stroke-width="2.4"><c
 const FHEAD={
  bow:'<g transform="translate(17 0) rotate(14)"><path d="M0-4L-17-14Q-21-4-17 6Z" fill="#ff5a7a" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M0-4L17-14Q21-4 17 6Z" fill="#ff5a7a" stroke="#000" stroke-width="2" stroke-linejoin="round"/><circle cx="0" cy="-4" r="4.6" fill="#e0405f" stroke="#000" stroke-width="2"/></g>',
  crown:'<path d="M-28 6L-33-24L-15-9L0-31L15-9L33-24L28 6Z" fill="#FFD60A" stroke="#1d1d1f" stroke-width="2.2" stroke-linejoin="round"/><circle cx="0" cy="-5" r="2.8" fill="#000"/>',
- sprout:'<path d="M0 4C0-6-1-14 2-24" stroke="#1d1d1f" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M2-24C-4-33-18-32-22-24C-14-20-4-20 2-24Z" fill="#34c759" stroke="#1d1d1f" stroke-width="2" stroke-linejoin="round"/>'};
-const HEAD_ACC=['bow','crown','sprout'];
+ sprout:'<path d="M0 4C0-6-1-14 2-24" stroke="#1d1d1f" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M2-24C-4-33-18-32-22-24C-14-20-4-20 2-24Z" fill="#34c759" stroke="#1d1d1f" stroke-width="2" stroke-linejoin="round"/>',
+ halo:'<g transform="translate(0 -20)"><ellipse rx="24" ry="7" fill="none" stroke="#1d1d1f" stroke-width="6.4"/><ellipse rx="24" ry="7" fill="none" stroke="#FFD60A" stroke-width="3.6"/></g>',
+ horns:'<g><path d="M-16-6C-18-18-8-28 0-22C-6-16-8-8-6 2" fill="#ED231D"/><path d="M16-6C18-18 8-28 0-22C6-16 8-8 6 2" fill="#ED231D"/></g>'};
+const HEAD_ACC=['bow','crown','sprout','halo','horns'];
 const FMU='M0 13C-3 9-9 8-14 11-17 13-20 13-22 11-21 16-15 19-8 18-4 17-2 15 0 14 2 15 4 17 8 18 15 19 21 16 22 11 20 13 17 13 14 11 9 8 3 9 0 13Z';
 const FFR='<g fill="#e8907a" opacity=".75"><circle cx="-26" cy="11" r="1.6"/><circle cx="-21" cy="14" r="1.5"/><circle cx="-28" cy="16" r="1.4"/><circle cx="26" cy="11" r="1.6"/><circle cx="21" cy="14" r="1.5"/><circle cx="28" cy="16" r="1.4"/></g>';
 const MIRROR_EYES=new Set(['lashes','lashhappy']);
 const eyesOf=v=>v==='wink'?[FE.oval,FE.happy]:[FE[v]||FE.oval,FE[v]||FE.oval];
 const browSvg=(d,dx=15,y=-13)=>d?`<path transform="translate(${-dx} ${y})" d="${d}"/><path transform="translate(${dx} ${y}) scale(-1 1)" d="${d}"/>`:'';
-const LOOK0={eyes:'oval',brow:'none',mouth:'none',acc:[]};
+const LOOK0={eyes:'oval',brow:'none',mouth:'none',acc:[],skin:'smooth'};
+const SKIN_OPTS=[['smooth','Гладкая'],['fluffy','Пушистая'],['matte','Матовая'],['jelly','Желе']];
 /* face drawn in the blob's eye frame (translate(100 73)) */
 function faceSvg(lk,eyeFill='#000'){lk=lk||LOOK0;const [l,r]=eyesOf(lk.eyes);const acc=lk.acc||[];
   const mouth=FM_X[lk.mouth]?FM_X[lk.mouth].replace(/#000/g,eyeFill):(FM[lk.mouth]?`<path d="${FM[lk.mouth]}" stroke="${eyeFill}" stroke-width="3" fill="none" stroke-linecap="round"/>`:'');
+  const blush=acc.includes('blush')?'<g fill="#ff7a95" opacity=".62"><ellipse cx="-27" cy="9" rx="6.2" ry="3.6"/><ellipse cx="27" cy="9" rx="6.2" ry="3.6"/></g>':'';
+  const bowtie=acc.includes('bowtie')?'<g transform="translate(0 31)"><path d="M-1.5 0L-13-6.5Q-15.5 0-13 6.5Z" fill="#1d1d1f"/><path d="M1.5 0L13-6.5Q15.5 0 13 6.5Z" fill="#1d1d1f"/><rect x="-3.2" y="-3.4" width="6.4" height="6.8" rx="2" fill="#2c2c31"/></g>':'';
   const glasses=acc.includes('glasses')?FGL.replace(/#000/g,eyeFill):'';
   /* head-worn items sit on the body top like in the live engine: apex y=10, +1.5 contact, +9 item origin */
   const head=HEAD_ACC.filter(k=>acc.includes(k)).map(k=>`<g transform="translate(0 -52.5)">${FHEAD[k]}</g>`).join('');
   const leftTf=MIRROR_EYES.has(lk.eyes)?'translate(-15 0) scale(-1 1)':'translate(-15 0)';
-  return `<g fill="${eyeFill}"><g transform="${leftTf}">${l}</g><g transform="translate(15 0)">${r}</g></g><g stroke="${eyeFill}" stroke-width="2.6" fill="none" stroke-linecap="round">${browSvg(FB[lk.brow])}</g>${acc.includes('fr')?FFR:''}${mouth}${acc.includes('mu')?`<path fill="var(--k-1d1d1f)" d="${FMU}"/>`:''}${glasses}${head}`}
+  return `${blush}<g fill="${eyeFill}"><g transform="${leftTf}">${l}</g><g transform="translate(15 0)">${r}</g></g><g stroke="${eyeFill}" stroke-width="2.6" fill="none" stroke-linecap="round">${browSvg(FB[lk.brow])}</g>${acc.includes('fr')?FFR:''}${mouth}${acc.includes('mu')?`<path fill="var(--k-1d1d1f)" d="${FMU}"/>`:''}${glasses}${bowtie}${head}`}
 const FEYE=(l,r,mirror)=>`<g transform="${mirror?'translate(-10 0) scale(-1 1)':'translate(-10 0)'}">${l}</g><g transform="translate(10 0)">${r}</g>`;
 const ghostE='<g opacity=".35">'+FEYE(FE.oval,FE.oval)+'</g>';
 const optTile=sv=>`<svg viewBox="-23 -17 46 34" aria-hidden="true"><rect x="-23" y="-17" width="46" height="34" rx="10" fill="var(--k-f3f3f3)"/>${sv}</svg>`;
@@ -4229,8 +4234,8 @@ const LOOK_OPTS={
  eyes:EYE_ORDER.map(k=>[k,FEYE(...eyesOf(k),MIRROR_EYES.has(k))]),
  brow:Object.keys(FB).map(k=>[k,'<g transform="translate(0 4)">'+ghostE+`<g stroke="#000" stroke-width="2.6" fill="none" stroke-linecap="round">${browSvg(FB[k],10,-12)}</g></g>`]),
  mouth:MOUTH_ORDER.map(k=>[k,'<g transform="translate(0 -6)">'+ghostE+(FM_X[k]||`<path d="${FM[k]||''}" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round"/>`)+'</g>']),
- acc:[['mu','<g transform="translate(0 -6)">'+ghostE+`<path transform="translate(0 4) scale(.6)" fill="var(--k-1d1d1f)" d="${FMU}"/></g>`],['fr','<g transform="translate(0 -4)">'+ghostE+'<g transform="scale(.72)">'+FFR+'</g></g>'],['glasses','<g transform="translate(0 -6)">'+ghostE+'<g transform="scale(.667)">'+FGL+'</g></g>'],['bow',headTile(FHEAD.bow)],['crown',headTile(FHEAD.crown)],['sprout',headTile(FHEAD.sprout)]]};
-const LOOK_RU={eyes:{oval:'овальные',round:'круглые',shine:'с бликом',happy:'довольные',sleepy:'сонные',wink:'подмигивает',heart:'сердечки',star:'звёзды',spiral:'спирали',xeyes:'крестики',sparkle:'блёстки',sly:'хитрые',teary:'слёзы',lashes:'реснички',lashhappy:'реснички-улыбка'},brow:{none:'без бровей',neutral:'ровные',up:'приподнятые',angry:'сердитые',worried:'встревоженные'},mouth:{none:'без рта',smile:'улыбка',o:'«о»',calm:'спокойный',sad:'грустный',toothy:'зубастый',tongue:'с языком',cat:'кошачий',laugh:'смех',wavy:'волна'},acc:{mu:'усы',fr:'румянец',glasses:'очки',bow:'бант',crown:'корона',sprout:'росток'}};
+ acc:[['mu','<g transform="translate(0 -6)">'+ghostE+`<path transform="translate(0 4) scale(.6)" fill="var(--k-1d1d1f)" d="${FMU}"/></g>`],['fr','<g transform="translate(0 -4)">'+ghostE+'<g transform="scale(.72)">'+FFR+'</g></g>'],['glasses','<g transform="translate(0 -6)">'+ghostE+'<g transform="scale(.667)">'+FGL+'</g></g>'],['bow',headTile(FHEAD.bow)],['crown',headTile(FHEAD.crown)],['sprout',headTile(FHEAD.sprout)],['halo',headTile(FHEAD.halo)],['blush','<g transform="translate(0 -5)">'+ghostE+'<g fill="#ff7a95" opacity=".8"><ellipse cx="-16" cy="6" rx="4" ry="2.4"/><ellipse cx="16" cy="6" rx="4" ry="2.4"/></g></g>'],['bowtie','<g transform="translate(0 -2)">'+ghostE+'<path d="M-1 8L-8 4L-1 12Z" fill="#1d1d1f"/><path d="M1 8L8 4L1 12Z" fill="#1d1d1f"/></g>'],['horns',headTile(FHEAD.horns)]]};
+const LOOK_RU={eyes:{oval:'овальные',round:'круглые',shine:'с бликом',happy:'довольные',sleepy:'сонные',wink:'подмигивает',heart:'сердечки',star:'звёзды',spiral:'спирали',xeyes:'крестики',sparkle:'блёстки',sly:'хитрые',teary:'слёзы',lashes:'реснички',lashhappy:'реснички-улыбка'},brow:{none:'без бровей',neutral:'ровные',up:'приподнятые',angry:'сердитые',worried:'встревоженные'},mouth:{none:'без рта',smile:'улыбка',o:'«о»',calm:'спокойный',sad:'грустный',toothy:'зубастый',tongue:'с языком',cat:'кошачий',laugh:'смех',wavy:'волна'},acc:{mu:'усы',fr:'веснушки',glasses:'очки',bow:'бант',crown:'корона',sprout:'росток',halo:'нимб',blush:'румянец',bowtie:'бабочка',horns:'рожки'}};
 function toggleLookAcc(acc,val){
   const i=acc.indexOf(val);
   if(i>=0){acc.splice(i,1);return}
@@ -4240,10 +4245,11 @@ function toggleLookAcc(acc,val){
 function openLook(b,onSaved){
   const look=JSON.parse(JSON.stringify(b.look||LOOK0));
   if(!Array.isArray(look.acc))look.acc=[];
+  if(!SKIN_OPTS.some(x=>x[0]===look.skin))look.skin='smooth';
   let color=b.color||'#FFFFFF';
   const optRow=g=>`<div class="bn-row" data-g="${g}">${LOOK_OPTS[g].map(([k,sv])=>`<button type="button" class="bn-opt ${g==='acc'?(look.acc.includes(k)?'on':''):(look[g]===k?'on':'')}" data-v="${k}" aria-label="${LOOK_RU[g][k]}">${optTile(sv)}</button>`).join('')}</div>`;
   const paintStage=()=>mountPhoneBlob($('#lkSt',s),color,look,'');
-  const s=sheet(`<div class="bn-stage" id="lkSt"></div><div class="bn-page"><div class="bn-lbl">ЦВЕТ</div><div class="bn-row" id="lkSw">${BN_COLORS.map(c=>`<button type="button" class="bn-sw ${c==='#FFFFFF'?'split':''} ${color.toUpperCase()===c?'on':''}" style="background:${c}" data-c="${c}"></button>`).join('')}</div><div class="bn-lbl">ГЛАЗА</div>${optRow('eyes')}<div class="bn-lbl">БРОВИ</div>${optRow('brow')}<div class="bn-lbl">РОТ</div>${optRow('mouth')}<div class="bn-lbl">ДЕТАЛИ</div>${optRow('acc')}</div><div style="height:14px"></div>${btn('Сохранить','pri','id="lkS"')}`,{title:'Внешний вид'});
+  const s=sheet(`<div class="bn-stage" id="lkSt"></div><div class="bn-page"><div class="bn-lbl">ЦВЕТ</div><div class="bn-row" id="lkSw">${BN_COLORS.map(c=>`<button type="button" class="bn-sw ${c==='#FFFFFF'?'split':''} ${color.toUpperCase()===c?'on':''}" style="background:${c}" data-c="${c}"></button>`).join('')}</div><div class="bn-lbl">КОЖА</div><div class="bn-row" data-g="skin">${SKIN_OPTS.map(([k,n])=>`<button type="button" class="bn-opt ${look.skin===k?'on':''}" data-v="${k}">${n}</button>`).join('')}</div><div class="bn-lbl">ГЛАЗА</div>${optRow('eyes')}<div class="bn-lbl">БРОВИ</div>${optRow('brow')}<div class="bn-lbl">РОТ</div>${optRow('mouth')}<div class="bn-lbl">ДЕТАЛИ</div>${optRow('acc')}</div><div style="height:14px"></div>${btn('Сохранить','pri','id="lkS"')}`,{title:'Внешний вид'});
   const paint=()=>paintStage();
   $('#lkSw',s).addEventListener('click',e=>{const c=e.target.closest('[data-c]');if(!c)return;color=c.dataset.c;$$('[data-c]',s).forEach(x=>x.classList.toggle('on',x===c));paint()});
   $$('.bn-row[data-g]',s).forEach(row=>row.addEventListener('click',e=>{const hit=e.target.closest('[data-v]');if(!hit)return;const gk=row.dataset.g,val=hit.dataset.v;
@@ -4251,7 +4257,8 @@ function openLook(b,onSaved){
     paint()}));
   $('#lkS',s).onclick=async()=>{const bt=$('#lkS',s);if(bt._busy)return;setBusy(bt,true);
     const acc=(look.acc||[]).map(a=>a==='mu'?'mustache':a==='fr'?'freckles':a).join('.');
-    const avatarCode='blob:c='+color.replace('#','')+';e='+look.eyes+';b='+look.brow+';m='+look.mouth+';a='+acc;
+    const skin=look.skin&&look.skin!=='smooth'?';s='+look.skin:'';
+    const avatarCode='blob:c='+color.replace('#','')+';e='+look.eyes+';b='+look.brow+';m='+look.mouth+';a='+acc+skin;
     try{
       if(BlobsApi.session)await BlobsApi.saveBot({id:b.id,name:b.name,avatar:avatarCode,systemPrompt:b.char||'',allowedTools:b.tools||[]});
       b.color=color;b.look=look;onSaved&&onSaved();
@@ -4280,7 +4287,7 @@ const ccBuild=(p,fixes,seed)=>{let o=ccBase(p)+(CC_VAR[seed%CC_VAR.length]||'');
 
 SCREENS['blob-new']=()=>{
   const defs=defPacks();
-  const S={step:0,phase:'input',prompt:'',vers:[],vi:0,ok:false,timer:0,seed:0,name:'',color:'#FFFFFF',look:{eyes:'oval',brow:'none',mouth:'none',acc:[]},tools:{pc:defs.includes('computer'),net:defs.includes('web_work')}};
+  const S={step:0,phase:'input',prompt:'',vers:[],vi:0,ok:false,timer:0,seed:0,name:'',color:'#FFFFFF',look:{eyes:'oval',brow:'none',mouth:'none',acc:[],skin:'smooth'},tools:{pc:defs.includes('computer'),net:defs.includes('web_work')}};
   const v=mkView('blob-new',`<div class="nav"><div class="bar"><button class="ibtn" data-act="back" aria-label="Закрыть">${ic('x')}</button><div class="ttl">Новый блоб</div><span class="sp"></span></div></div>
    <div class="bn-top"><div class="bn-stage" id="bnSt"></div><input class="bn-name" id="bnN" placeholder="Имя бота" maxlength="24" autocomplete="off" aria-label="Имя">
     <div class="bn-steps" id="bnSteps">${['Основное','Права','Внешний вид'].map((l,i)=>`<button type="button" data-p="${i}"><i>${i+1}</i>${l}</button>`).join('')}</div></div>
@@ -4311,6 +4318,7 @@ SCREENS['blob-new']=()=>{
     <p class="sm mu" style="margin:2px 4px">Права можно поменять позже в профиле блоба.</p></div>`;
   const optRow=g=>`<div class="bn-row" data-g="${g}">${LOOK_OPTS[g].map(([k,sv])=>`<button type="button" class="bn-opt ${g==='acc'?(S.look.acc.includes(k)?'on':''):(S.look[g]===k?'on':'')}" data-v="${k}" aria-label="${LOOK_RU[g][k]}">${optTile(sv)}</button>`).join('')}</div>`;
   const page2=()=>`<div class="bn-page"><div class="bn-lbl">ЦВЕТ</div><div class="bn-row" id="bnSw">${BN_COLORS.map((c,i)=>`<button type="button" class="bn-sw ${i?'':'split'} ${S.color===c?'on':''}" style="background:${c}" data-c="${c}" aria-label="${BN_CNAME[c]}"></button>`).join('')}</div>
+    <div class="bn-lbl">КОЖА</div><div class="bn-row" data-g="skin">${SKIN_OPTS.map(([k,n])=>`<button type="button" class="bn-opt ${S.look.skin===k?'on':''}" data-v="${k}">${n}</button>`).join('')}</div>
     <div class="bn-lbl">ГЛАЗА</div>${optRow('eyes')}<div class="bn-lbl">БРОВИ</div>${optRow('brow')}<div class="bn-lbl">РОТ</div>${optRow('mouth')}<div class="bn-lbl">ДЕТАЛИ</div>${optRow('acc')}</div>`;
   const render=()=>{body.innerHTML=[page0,page1,page2][S.step]();chrome();bind()};
   const startGen=async()=>{S.phase='gen';S.ok=false;render();clearTimeout(S.timer);
@@ -4352,7 +4360,8 @@ SCREENS['blob-new']=()=>{
       if(nx._busy)return;setBusy(nx,true);
       try{
         const acc=(S.look.acc||[]).map(a=>a==='mu'?'mustache':a==='fr'?'freckles':a).join('.');
-        const avatarCode='blob:c='+S.color.replace('#','')+';e='+S.look.eyes+';b='+S.look.brow+';m='+S.look.mouth+';a='+acc;
+        const skin=S.look.skin&&S.look.skin!=='smooth'?';s='+S.look.skin:'';
+        const avatarCode='blob:c='+S.color.replace('#','')+';e='+S.look.eyes+';b='+S.look.brow+';m='+S.look.mouth+';a='+acc+skin;
         const saved=await BlobsApi.saveBot({name,avatar:avatarCode,systemPrompt:ch,allowedTools:[...(S.tools.pc?['computer']:[]),...(S.tools.net?['web_work']:[])]});
         await hydrate();refresh();
         const room=CHATS.find(x=>x.type==='dm'&&x.blob===saved.id);
