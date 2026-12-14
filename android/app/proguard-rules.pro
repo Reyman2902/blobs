@@ -1,4 +1,8 @@
 -keep class blobs.app.AppUpdatePlugin { *; }
+-keep class blobs.app.WidgetBridgePlugin { *; }
+-keep class blobs.app.QuickInputActivity { *; }
+-keep class blobs.app.BlobsWidgetLarge { *; }
+-keep class blobs.app.BlobsWidgetSmall { *; }
 
 # Add project specific ProGuard rules here.
 # You can control the set of applied configuration files using the

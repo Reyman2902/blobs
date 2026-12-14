@@ -21,4 +21,14 @@
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="android:background">@drawable/splash</item>
     </style>
+
+    <style name="Theme.Blobs.QuickInput" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorBackground">@color/widget_bg</item>
+    </style>
 </resources>

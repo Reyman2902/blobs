@@ -99,6 +99,12 @@ const HORN_DARK='M42.00 162.25C42.46 165.75 41.00 182.67 41.50 191.50C42.00 200.
 const HORN_LIGHT='M43.20 155.20C43.20 155.20 43.32 152.87 45.20 156.20C47.08 159.53 51.57 170.07 54.50 175.20C57.43 180.33 60.30 183.73 62.80 187.00C65.30 190.27 66.60 191.97 69.50 194.80C72.40 197.63 74.92 200.50 80.20 204.00C85.48 207.50 92.48 212.43 101.20 215.80C109.92 219.17 127.12 222.25 132.50 224.20C137.88 226.15 133.67 226.03 133.50 227.50C133.33 228.97 132.17 231.08 131.50 233.00C130.83 234.92 130.42 237.83 129.50 239.00C128.58 240.17 127.08 239.67 126.00 240.00C124.92 240.33 124.00 240.83 123.00 241.00C122.00 241.17 121.00 240.83 120.00 241.00C119.00 241.17 118.00 241.83 117.00 242.00C116.00 242.17 115.00 242.17 114.00 242.00C113.00 241.83 112.00 241.17 111.00 241.00C110.00 240.83 109.00 241.17 108.00 241.00C107.00 240.83 106.00 240.50 105.00 240.00C104.00 239.50 103.00 238.33 102.00 238.00C101.00 237.67 100.00 238.33 99.00 238.00C98.00 237.67 97.00 236.50 96.00 236.00C95.00 235.50 94.00 235.33 93.00 235.00C92.00 234.67 91.00 234.50 90.00 234.00C89.00 233.50 88.00 232.67 87.00 232.00C86.00 231.33 85.00 230.67 84.00 230.00C83.00 229.33 82.00 228.50 81.00 228.00C80.00 227.50 79.00 227.67 78.00 227.00C77.00 226.33 77.00 225.83 75.00 224.00C73.00 222.17 68.00 218.00 66.00 216.00C64.00 214.00 64.00 213.33 63.00 212.00C62.00 210.67 61.00 209.17 60.00 208.00C59.00 206.83 58.00 206.33 57.00 205.00C56.00 203.67 55.00 201.83 54.00 200.00C53.00 198.17 52.00 197.00 51.00 194.00C50.00 191.00 49.00 185.00 48.00 182.00C47.00 179.00 45.80 180.47 45.00 176.00C44.20 171.53 43.20 155.20 43.20 155.20Z';
 const HORN_BOX={x0:30,y0:150,w:114,h:146,ax:95,ay:268};
 const _hornSpr={};
+function hornMark(id){
+  const one='<g clip-path="url(#'+id+')"><path d="'+HORN_SIL+'" fill="#ED231D"/><path d="'+HORN_DARK+'" fill="#A80304"/><path d="'+HORN_LIGHT+'" fill="#F23A31"/></g>';
+  return '<defs><clipPath id="'+id+'"><path d="'+HORN_SIL+'"/></clipPath></defs>'
+    +'<g transform="translate(-72 -94.94) scale(0.34)">'+one+'</g>'
+    +'<g transform="translate(72 -94.94) scale(-0.34 0.34)">'+one+'</g>';
+}
 function hornSprite(dk){if(_hornSpr[dk])return _hornSpr[dk];
   const R=2,c=mk(Math.ceil(HORN_BOX.w*R),Math.ceil(HORN_BOX.h*R)),g=c.getContext('2d'),pal=dk?['#A3120E','#6E0806','#B21A14']:['#ED231D','#A80304','#F23A31'];g.scale(R,R);g.translate(-HORN_BOX.x0,-HORN_BOX.y0);
   const sil=new Path2D(HORN_SIL);g.fillStyle=pal[0];g.fill(sil);g.clip(sil);g.fillStyle=pal[1];g.fill(new Path2D(HORN_DARK));g.fillStyle=pal[2];g.fill(new Path2D(HORN_LIGHT));
@@ -467,7 +473,7 @@ class Blob{
       pat.setTransform(new DOMMatrix([bw/BS,0,0,bh/BS,x0,y0]));
       ctx.fillStyle=pat;if(sk.alpha)ctx.globalAlpha=sk.alpha;ctx.fill(p);ctx.globalAlpha=1;
     }catch(_){this.pat=null;ctx.fillStyle=P.fill;ctx.fill(p)}
-    if(sk.fur){this._furPrep(SX,SY);if(!this.low)this._furDraw(ctx,SX,SY,this.fr.F,P.fur.front)}
+    if(sk.fur){this._furPrep(SX,SY);this._furDraw(ctx,SX,SY,this.fr.F,P.fur.front)}
     ctx.globalCompositeOperation='source-atop';
     const rim=sk.rim;
     if(rim==='full'){if(!this.low){ctx.strokeStyle=P.rimS;ctx.lineWidth=9;ctx.stroke(p);
@@ -479,8 +485,7 @@ class Blob{
       if(!h.init){h.x=hx;h.y=hy;h.init=true}h.vx=h.vx*.72+(hx-h.x)*.3;h.vy=h.vy*.72+(hy-h.y)*.3;h.x+=h.vx;h.y+=h.vy;
       ctx.save();ctx.transform(F[0],F[2],F[1],F[3],h.x,h.y);ctx.rotate(-.5);ctx.drawImage(P.sheen,-32,-20,64,40);ctx.restore()}
     if(sk.fur){ctx.globalCompositeOperation='destination-over';
-      if(this.low)this._furPoly(ctx,SX,SY,P.fur.front[1]);
-      else this._furDraw(ctx,SX,SY,this.fr.B,[P.fur.back])}
+      this._furDraw(ctx,SX,SY,this.fr.B,[P.fur.back])}
     if(this.horns)this._drawHorns(ctx,SX,SY);
     // contact shadow behind the body (widens on squash, fades with height)
     ctx.globalCompositeOperation='destination-over';
@@ -510,14 +515,14 @@ class Blob{
     }
   }
   _furInit(){
-    const N=this.N,q=this.q0,R=rng(11+N),low=this.low;let hh=0;for(let i=0;i<N;i++)hh=Math.max(hh,Math.abs(q[2*i+1]));
+    const N=this.N,q=this.q0,R=rng(11+N);let hh=0;for(let i=0;i<N;i++)hh=Math.max(hh,Math.abs(q[2*i+1]));
     const zone=i=>{const v=q[2*i+1]/hh;return v<-.3?0:v>.3?2:1};
     const mkSet=(per,l0,l1,single)=>{const it=[];for(let i=0;i<N;i++)for(let j=0;j<per;j++)it.push({i,t:(j+R()*.8)/per,len:l0+R()*(l1-l0),lean:(R()-.5)*1.5,ph:R()*6.28,b:single?0:zone(i)});
       it.sort((a,b)=>a.b-b.b);const n=it.length,S={n,seg:new Uint8Array(n),t:new Float32Array(n),len:new Float32Array(n),lean:new Float32Array(n),ph:new Float32Array(n),bs:[0,0,0,0]};
       it.forEach((e,k)=>{S.seg[k]=e.i;S.t[k]=e.t;S.len[k]=e.len;S.lean[k]=e.lean;S.ph[k]=e.ph;for(let b=e.b+1;b<4;b++)S.bs[b]=k+1});
       if(single)S.bs=[0,n,n,n];return S};
     const A=n=>new Float32Array(n);
-    this.fr={F:mkSet(low?0:4,3.2,5.6,false),B:mkSet(low?0:2,5,8.2,true),pl:(()=>{const a=A(2*N),R2=rng(5+N);for(let j=0;j<2*N;j++)a[j]=2+R2()*2.4;return a})(),nx:A(N),ny:A(N),sx:A(N),sy:A(N),vx:A(N),vy:A(N)};
+    this.fr={F:mkSet(4,3.2,5.6,false),B:mkSet(2,5,8.2,true),pl:(()=>{const a=A(2*N),R2=rng(5+N);for(let j=0;j<2*N;j++)a[j]=2+R2()*2.4;return a})(),nx:A(N),ny:A(N),sx:A(N),sy:A(N),vx:A(N),vy:A(N)};
   }
   _furPrep(SX,SY){
     const N=this.N,f=this.fr,X=this.X,Y=this.Y,OX=this.OX,OY=this.OY,o=this.ori;
@@ -537,7 +542,7 @@ class Blob{
   }
   _furDraw(ctx,SX,SY,S,cols){
     const N=this.N,f=this.fr,nx=f.nx,ny=f.ny,sx=f.sx,sy=f.sy,t=this.t,ymax=FLOOR+1.5,back=cols.length===1;
-    ctx.lineCap='round';ctx.lineWidth=back?3.2:this.low?3.4:2.5;
+    ctx.lineCap='round';ctx.lineWidth=back?3.2:2.5;
     for(let b=0;b<cols.length;b++){const a0=S.bs[b],a1=S.bs[b+1];if(a1<=a0)continue;
       ctx.beginPath();
       for(let j=a0;j<a1;j++){const i=S.seg[j],i2=i+1===N?0:i+1,u=S.t[j],iu=1-u,len=S.len[j],ln=S.lean[j]*len;
@@ -655,5 +660,5 @@ function bodyUrl(color,px,skin){
   ctx.globalCompositeOperation='source-over';
   const url=c.toDataURL('image/png');bodyCache.set(key,url);return url;
 }
-G.BlobEngine={manual,advance,Blob,POSES,PC,PHONE,BEH,perf,REF_D,FLOOR,FACE_S,blobs:BLOBS,wakeLoop,restLayout,bodyUrl,hornSprite};
+G.BlobEngine={manual,advance,Blob,POSES,PC,PHONE,BEH,perf,REF_D,FLOOR,FACE_S,blobs:BLOBS,wakeLoop,restLayout,bodyUrl,hornSprite,hornMark};
 })(window);

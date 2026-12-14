@@ -4,4 +4,17 @@
     <string name="title_activity_main">Blobs</string>
     <string name="package_name">blobs.app</string>
     <string name="custom_url_scheme">blobs.app</string>
+    <string name="widget_large_label">Blobs</string>
+    <string name="widget_small_label">Blobs, короткая строка</string>
+    <string name="widget_large_desc">Спросить блоба, временный чат или быстрый вопрос</string>
+    <string name="widget_small_desc">Короткая строка, чтобы спросить блоба</string>
+    <string name="widget_ask">Спроси блоба…</string>
+    <string name="widget_title">Blobs</string>
+    <string name="widget_sub">Спроси любого блоба</string>
+    <string name="widget_temp">Временный чат</string>
+    <string name="widget_quick">Быстрый вопрос</string>
+    <string name="widget_signed_out">Войдите в Blobs</string>
+    <string name="widget_who">Ответит</string>
+    <string name="widget_auto">Авто</string>
+    <string name="widget_temp_hint">Сообщение не сохранится…</string>
 </resources>

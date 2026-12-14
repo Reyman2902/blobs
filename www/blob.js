@@ -448,6 +448,14 @@ const BlobArt = (() => {
     liveBag.delete(el);
   }
 
+  function unmount(el) {
+    if (!el) return;
+    destroyLive(el);
+    el.replaceChildren();
+    el.classList.remove("blob-live", "blob-engine", "blob-group", "blob-follow");
+    delete el.dataset.gaze;
+  }
+
   function spawnEngine(stage, config, { mode = "pc", lowPower = false, follow = true, interactive = true } = {}) {
     const { face, head } = liveFaceNodes();
     face.style.visibility = "hidden";
@@ -530,8 +538,8 @@ const BlobArt = (() => {
       stage.className = "bl-stage bl-group-item";
       stage.style.left = `${place.x}%`;
       stage.style.top = `${place.y}%`;
-      stage.style.width = `${place.s * 280}px`;
-      stage.style.height = `${place.s * 240}px`;
+      stage.style.width = `${place.s * 240}%`;
+      stage.style.height = `${place.s * 240}%`;
       if (place.flip) stage.classList.add("flip");
       host.append(stage);
       instances.push(spawnEngine(stage, config, { mode: "pc", lowPower: true, follow: false }));
@@ -813,7 +821,7 @@ const BlobArt = (() => {
   }
 
   return {
-    parse, encode, fromAvatar, normalize, svg, groupSvg, dataUrl, iconUrl, iconGroupUrl, mount, mountGroup, animate, setMood, openEditor,
+    parse, encode, fromAvatar, normalize, svg, groupSvg, dataUrl, iconUrl, iconGroupUrl, mount, mountGroup, unmount, animate, setMood, openEditor,
     newBlobSvg, newGroupSvg, moreSvg, onThemeChange, yinHex, uiIsLight,
     COLORS, EYES, BROWS, MOUTHS, ACCESSORIES, POSES, HEAD_ACC, chipPreview, isThemeYin,
     phoneStateKey: (key) => ({ think: "think", search: "web", eye: "screen", write: "write", click: "act", download: "dl", done: "done", error: "err", listen: "listen", speak: "speak" })[key] || "think"

@@ -4,4 +4,15 @@
     <color name="colorPrimaryDark">#0c0c0d</color>
     <color name="colorAccent">#0c0c0d</color>
     <color name="splash_background">#0c0c0d</color>
+    <color name="widget_bg">#F4F4F6</color>
+    <color name="widget_field">#E7E7EB</color>
+    <color name="widget_stroke">#D8D8DE</color>
+    <color name="widget_text">#0C0C0D</color>
+    <color name="widget_muted">#5F5F65</color>
+    <color name="widget_chip">#E7E7EB</color>
+    <color name="widget_blob">#0C0C0D</color>
+    <color name="widget_eye">#F4F4F6</color>
+    <color name="widget_send">#0C0C0D</color>
+    <color name="widget_send_icon">#F4F4F6</color>
+    <color name="widget_dim">#80000000</color>
 </resources>

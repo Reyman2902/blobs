@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#1A1A1D</color>
+    <color name="widget_field">#242428</color>
+    <color name="widget_stroke">#2E2E33</color>
+    <color name="widget_text">#F2F2F4</color>
+    <color name="widget_muted">#8A8D93</color>
+    <color name="widget_chip">#242428</color>
+    <color name="widget_blob">#FFFFFF</color>
+    <color name="widget_eye">#0C0C0D</color>
+    <color name="widget_send">#F2F2F4</color>
+    <color name="widget_send_icon">#0C0C0D</color>
+    <color name="widget_dim">#80000000</color>
+</resources>
